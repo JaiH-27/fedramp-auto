@@ -4,6 +4,8 @@ Automated FedRAMP 20x compliance engine. Point it at your Terraform, Azure ARM t
 
 **Runs 100% locally.** Your infrastructure code never leaves your machine.
 
+> **Not a compliance verdict.** The IDs this tool reports, such as `KSI-AC-1`, are its own control-based checks. They are not FedRAMP's published KSI IDs, and "KSI coverage" is the share of these checks that passed. Most official KSIs cover processes that infrastructure code cannot show. Use the results to prepare for an assessment, not to replace one.
+
 ---
 
 ## How it works
@@ -18,7 +20,7 @@ Local CLI agent          ← strips secrets/PII before anything else runs
 Mistral 7B (Ollama)      ← maps resources to NIST 800-53 controls
      │
      ▼
-KSI gap detector         ← compares against 29 (Low) / 33 (Moderate) FedRAMP KSIs
+KSI gap detector         ← runs 29 (Low) / 33 (Moderate) control-based checks
      │
      ▼
 Remediation advisor      ← plain-English fixes + snippets per gap (Terraform aws / azurerm, or CDK)
@@ -332,7 +334,7 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 | `fedramp_auto.parser.arm` | Parses Azure ARM JSON templates into the same model |
 | `fedramp_auto.parser.cloudformation` | Parses CloudFormation / CDK-synthesized templates into the same model |
 | `fedramp_auto.mapper.control_mapper` | Static rules + Mistral 7B → NIST 800-53 controls |
-| `fedramp_auto.gaps.detector` | KSI gap analysis (29 Low / 33 Moderate KSIs) |
+| `fedramp_auto.gaps.detector` | Gap analysis: 29 Low / 33 Moderate control-based checks |
 | `fedramp_auto.advisor.remediation` | Per-gap fix guidance + snippets (Terraform `aws` / `azurerm`, AWS CDK) |
 | `fedramp_auto.oscal` | OSCAL SSP generation via `compliance-trestle` |
 | `fedramp_auto.ci` | PR scan diff, PR comment rendering and posting (GitHub Action) |

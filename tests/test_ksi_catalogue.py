@@ -1,4 +1,4 @@
-"""The KSI counts the README advertises must match the catalogue"""
+"""The check counts the README advertises must match the catalogue"""
 
 import sys
 from pathlib import Path
@@ -12,4 +12,6 @@ README = Path(__file__).parent.parent / "README.md"
 
 def test_readme_states_the_real_ksi_counts():
     low, moderate = len(all_ksi_ids("low")), len(all_ksi_ids("moderate"))
-    assert f"{low} (Low) / {moderate} (Moderate) FedRAMP KSIs" in README.read_text(encoding="utf-8")
+    assert f"{low} (Low) / {moderate} (Moderate) control-based checks" in README.read_text(
+        encoding="utf-8"
+    )
