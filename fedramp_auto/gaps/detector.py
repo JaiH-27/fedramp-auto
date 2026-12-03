@@ -26,7 +26,8 @@ class Severity(str, Enum):
 
 # ── KSI catalogue ────────────────────────────────────────────────────────────
 # Each KSI maps to one or more NIST 800-53 Rev5 control IDs.
-# A working subset of the FedRAMP 20x KSIs: test_ksi_catalogue.py pins the counts.
+# This project's own control-based checks. The IDs are not FedRAMP's published KSI IDs;
+# those live in official_ksis.json. test_ksi_catalogue.py pins the counts.
 # Format: (ksi_id, title, [control_ids], severity, baselines)
 
 @dataclass(frozen=True)
