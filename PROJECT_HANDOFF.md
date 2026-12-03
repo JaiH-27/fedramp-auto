@@ -18,10 +18,20 @@ Shared notes for Codex and Claude. Read this before project work and update it w
 - Merge PRs with `gh pr merge N --merge`, never squash (squashing loses the user's commit history/contributions).
 - PR descriptions should say `Closes #N` for the issue they resolve.
 
+## Merged 2026-12-03
+
+- #19 signed scan-summary webhooks (`scan --webhook`, `notify`); timestamped HMAC, delivery id.
+- #22 `ParsedResource.source_line` for Terraform (part of #11); ARM/CloudFormation still to do.
+
+## Decisions
+
+- No n8n or other hosted automation tools in this project. If alerting is needed, use GitHub Actions.
+- Issue #11 gaps are per-KSI absences, so most can't be pinned to a file/line; annotations should show mapped evidence on changed resources, never pass/fail.
+- Agents coordinate live in `AGENT_CHAT.md` (local only, git-excluded) and work in separate worktrees.
+
 ## Open pull requests
 
 - #17 `chore/bump-actions`: moves GitHub Actions off the deprecated Node.js 20 runtime.
-- #19 `feat/webhook-n8n`: signed scan webhooks and an n8n workflow example.
 
 ## Open issues
 
