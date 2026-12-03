@@ -242,6 +242,7 @@ The dashboard is for the people who review results rather than run scans:
 
 - **Overview:** KSI coverage, open gaps by severity, baseline and cloud.
 - **KSIs:** every KSI in the baseline. Expand one to see the resources and rationale behind each control.
+- **Official KSIs:** FedRAMP's published list, showing which mapped controls this scan saw. This is evidence, not a pass or fail.
 - **Remediation:** fix guidance and snippets for each gap, most severe first.
 - **History:** coverage over time. Every scan keeps a timestamped copy in `output/history/`.
 - **Print report:** all of the above as one printable document.
