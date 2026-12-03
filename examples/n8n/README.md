@@ -10,7 +10,7 @@ Turn scan results into work: an n8n workflow that receives each scan from
 ```
 fedramp-auto scan --webhook
   └─► Scan webhook ─► Verify signature ─► Respond (202 / 401) ─► Accept scan ─┬─► Slack summary ─► Post to Slack
-                                                                              ├─► New gaps ─► Open GitHub issue
+                                                                              ├─► New gaps ─► Find existing issue ─► Skip existing ─► Open GitHub issue
                                                                               └─► Resolved gaps ─► Find open issue ─► Match issue ─► Close GitHub issue
 ```
 
@@ -27,7 +27,10 @@ baseline (from `output/history/`), so a nightly scan of an unchanged repo is qui
 The webhook carries KSI IDs, titles, severities, missing NIST controls, coverage,
 remediation text and snippets, and the scanned directory's name. Resource names,
 file paths and your infrastructure code are **not** sent. Requests are signed with
-HMAC-SHA256 so n8n ignores anything that didn't come from your scanner.
+HMAC-SHA256 so n8n ignores anything that didn't come from your scanner, and the
+signature covers the send time so a captured request can't be replayed later.
+A gap that already has an open issue never gets a second one, even if a scan is
+sent twice.
 
 n8n is self-hosted here, so the data stays on infrastructure you control until it
 reaches GitHub or Slack.
@@ -128,16 +131,22 @@ tracking across runs; otherwise every open gap counts as new.
 
 `POST` with `Content-Type: application/json`,
 `X-FedRAMP-Auto-Event: fedramp_auto.scan.completed` and
-`X-FedRAMP-Auto-Signature: sha256=<HMAC of the raw body>`. See
+`X-FedRAMP-Auto-Delivery: <uuid>` (the same on retries),
+`X-FedRAMP-Auto-Timestamp: <unix seconds>` and
+`X-FedRAMP-Auto-Signature: sha256=<HMAC of "<timestamp>.<raw body>">`. See
 [`sample-payload.json`](sample-payload.json).
 
-To verify in your own receiver, compute HMAC-SHA256 over the **raw** request bytes,
-not re-serialized JSON, and compare in constant time.
+To verify in your own receiver: reject a timestamp more than 300 seconds from
+your clock, compute HMAC-SHA256 over the timestamp, a `.`, then the **raw**
+request bytes (not re-serialized JSON), and compare in constant time. Python
+receivers can call `fedramp_auto.integrations.webhook.verify(body, secret,
+signature, timestamp)`.
 
 ## Troubleshooting
 
 - **401 `Raw body missing`**: open *Scan webhook → Options* and turn on *Raw Body*.
 - **401 `Bad or missing X-FedRAMP-Auto-Signature`**: the secret differs between `.env` and `FEDRAMP_WEBHOOK_SECRET` in the scanner's environment.
+- **401 `Stale X-FedRAMP-Auto-Timestamp`**: the request is over 5 minutes old (a replay), or the scanner's and n8n's clocks disagree; sync them with NTP.
 - **`require` of `crypto` is not allowed**: `NODE_FUNCTION_ALLOW_BUILTIN=crypto` isn't reaching n8n (check `docker compose config`).
 - **`$env` access denied**: set `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, as the compose file does.
 - **Webhook 404**: the workflow isn't active, or you're using `/webhook-test/` without clicking *Test workflow*.

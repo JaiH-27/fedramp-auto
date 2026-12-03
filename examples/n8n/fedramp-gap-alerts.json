@@ -22,7 +22,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Checks the request was signed by fedramp-auto with FEDRAMP_WEBHOOK_SECRET\n// (HMAC-SHA256 of the raw body, header X-FedRAMP-Auto-Signature).\n// Never throws: \"Respond\" answers 202 or 401, then \"Accept scan\" stops rejected requests.\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto and the Webhook node's \"Raw Body\" option.\nconst crypto = require('crypto');\nconst secret = $env.FEDRAMP_WEBHOOK_SECRET || '';\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst body = item.json.body || {};\n\nasync function check() {\n  if (secret) {\n    let raw;\n    try {\n      raw = await this.helpers.getBinaryDataBuffer(0, 'data');\n    } catch (e) {\n      const data = item.binary && item.binary.data && item.binary.data.data;\n      if (!data) return 'Raw body missing: turn on \"Raw Body\" in the Webhook node options';\n      raw = Buffer.from(data, 'base64');\n    }\n    const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');\n    const got = String(headers['x-fedramp-auto-signature'] || '');\n    const ok = got.length === expected.length &&\n      crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));\n    if (!ok) return 'Bad or missing X-FedRAMP-Auto-Signature';\n  } else if (String($env.FEDRAMP_ALLOW_UNSIGNED || '').toLowerCase() !== 'true') {\n    return 'FEDRAMP_WEBHOOK_SECRET is not set (or set FEDRAMP_ALLOW_UNSIGNED=true)';\n  }\n  if (body.event !== 'fedramp_auto.scan.completed') return 'Unexpected event: ' + body.event;\n  return null;\n}\n\nconst error = await check.call(this);\nreturn [{ json: error ? { ok: false, error } : { ok: true, scan: body } }];"
+        "jsCode": "// Checks the request was signed by fedramp-auto with FEDRAMP_WEBHOOK_SECRET\n// (HMAC-SHA256 of \"<X-FedRAMP-Auto-Timestamp>.<raw body>\", header X-FedRAMP-Auto-Signature),\n// and that the timestamp is within 5 minutes of now, so an old request can't be replayed.\n// Never throws: \"Respond\" answers 202 or 401, then \"Accept scan\" stops rejected requests.\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto and the Webhook node's \"Raw Body\" option.\nconst crypto = require('crypto');\nconst secret = $env.FEDRAMP_WEBHOOK_SECRET || '';\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst body = item.json.body || {};\nconst REPLAY_WINDOW = 300; // seconds, same as fedramp_auto.integrations.webhook\n\nasync function check() {\n  if (secret) {\n    let raw;\n    try {\n      raw = await this.helpers.getBinaryDataBuffer(0, 'data');\n    } catch (e) {\n      const data = item.binary && item.binary.data && item.binary.data.data;\n      if (!data) return 'Raw body missing: turn on \"Raw Body\" in the Webhook node options';\n      raw = Buffer.from(data, 'base64');\n    }\n    const ts = String(headers['x-fedramp-auto-timestamp'] || '');\n    if (!/^\\d+$/.test(ts)) return 'Missing X-FedRAMP-Auto-Timestamp';\n    if (Math.abs(Date.now() / 1000 - Number(ts)) > REPLAY_WINDOW) {\n      return 'Stale X-FedRAMP-Auto-Timestamp (replayed request, or clocks out of sync)';\n    }\n    const expected = 'sha256=' + crypto.createHmac('sha256', secret)\n      .update(ts + '.').update(raw).digest('hex');\n    const got = String(headers['x-fedramp-auto-signature'] || '');\n    const ok = got.length === expected.length &&\n      crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));\n    if (!ok) return 'Bad or missing X-FedRAMP-Auto-Signature';\n  } else if (String($env.FEDRAMP_ALLOW_UNSIGNED || '').toLowerCase() !== 'true') {\n    return 'FEDRAMP_WEBHOOK_SECRET is not set (or set FEDRAMP_ALLOW_UNSIGNED=true)';\n  }\n  if (body.event !== 'fedramp_auto.scan.completed') return 'Unexpected event: ' + body.event;\n  return null;\n}\n\nconst error = await check.call(this);\nreturn [{ json: error ? { ok: false, error } : { ok: true, scan: body } }];"
       },
       "id": "40378036-987b-4cd0-b682-204a40f6f013",
       "name": "Verify signature",
@@ -96,7 +96,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// One GitHub issue per new gap at a severity in FEDRAMP_ISSUE_SEVERITIES.\nconst scan = $input.first().json;\nconst repo = String($env.FEDRAMP_GITHUB_REPO || '');\nif (!/^[\\w.-]+\\/[\\w.-]+$/.test(repo)) return [];\nconst wanted = String($env.FEDRAMP_ISSUE_SEVERITIES || 'critical,high')\n  .split(',').map((s) => s.trim().toLowerCase());\nconst fence = '```';\n\nreturn scan.new_gaps.filter((g) => wanted.includes(g.severity)).map((g) => {\n  const r = g.remediation || {};\n  const body = [\n    `**Severity:** ${g.severity}`,\n    `**Baseline:** ${scan.baseline}`,\n    `**Missing NIST 800-53 controls:** ${g.missing_controls.join(', ')}`,\n    '',\n  ];\n  if (r.risk_explanation) body.push('### Risk', r.risk_explanation, '');\n  if (r.remediation_action) body.push('### Fix', r.remediation_action, '');\n  if (r.terraform_snippet) body.push(fence + (r.snippet_language || 'hcl'), r.terraform_snippet, fence, '');\n  body.push(scan.ci\n    ? `Found by [this run](${scan.ci.url}) on \\`${String(scan.ci.sha || '').slice(0, 7)}\\`.`\n    : `Found by a scan at ${scan.generated_at}.`);\n  body.push('', '_Opened by FedRAMP-Auto via n8n. Closed automatically when a later scan ' +\n    'no longer reports this gap._');\n  return { json: {\n    repo,\n    title: `[FedRAMP-Auto] ${scan.target} ${g.ksi_id}: ${g.title}`,\n    body: body.join('\\n'),\n    labels: ['fedramp-auto', `severity:${g.severity}`],\n  } };\n});"
+        "jsCode": "// One GitHub issue per new gap at a severity in FEDRAMP_ISSUE_SEVERITIES.\n// \"Skip existing\" drops gaps that already have an open issue (retries, re-sent scans).\nconst scan = $input.first().json;\nconst repo = String($env.FEDRAMP_GITHUB_REPO || '');\nif (!/^[\\w.-]+\\/[\\w.-]+$/.test(repo)) return [];\nconst wanted = String($env.FEDRAMP_ISSUE_SEVERITIES || 'critical,high')\n  .split(',').map((s) => s.trim().toLowerCase());\n// A fence longer than any backtick run in the snippet, so the snippet can't close it\nconst fenceFor = (text) => '`'.repeat(Math.max(3,\n  ...(String(text).match(/`+/g) || []).map((run) => run.length + 1)));\n\nreturn scan.new_gaps.filter((g) => wanted.includes(g.severity)).map((g) => {\n  const r = g.remediation || {};\n  const body = [\n    `**Severity:** ${g.severity}`,\n    `**Baseline:** ${scan.baseline}`,\n    `**Missing NIST 800-53 controls:** ${g.missing_controls.join(', ')}`,\n    '',\n  ];\n  if (r.risk_explanation) body.push('### Risk', r.risk_explanation, '');\n  if (r.remediation_action) body.push('### Fix', r.remediation_action, '');\n  if (r.terraform_snippet) {\n    const fence = fenceFor(r.terraform_snippet);\n    body.push(fence + (r.snippet_language || 'hcl'), r.terraform_snippet, fence, '');\n  }\n  body.push(scan.ci\n    ? `Found by [this run](${scan.ci.url}) on \\`${String(scan.ci.sha || '').slice(0, 7)}\\`.`\n    : `Found by a scan at ${scan.generated_at}.`);\n  body.push('', '_Opened by FedRAMP-Auto via n8n. Closed automatically when a later scan ' +\n    'no longer reports this gap._');\n  const prefix = `[FedRAMP-Auto] ${scan.target} ${g.ksi_id}:`;\n  return { json: {\n    repo,\n    ksi_id: g.ksi_id,\n    prefix,\n    title: `${prefix} ${g.title}`,\n    body: body.join('\\n'),\n    labels: ['fedramp-auto', `severity:${g.severity}`],\n  } };\n});"
       },
       "id": "c6a94d92-cacc-4bbc-a15b-af41f6002d32",
       "name": "New gaps",
@@ -136,7 +136,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1140,
+        1580,
         300
       ]
     },
@@ -237,6 +237,58 @@
         1580,
         520
       ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/search/issues",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "value": "={{ \"repo:\" + $json.repo + \" is:issue is:open in:title \\\"\" + $json.ksi_id + \"\\\"\" }}",
+              "name": "q"
+            }
+          ]
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "value": "application/vnd.github+json",
+              "name": "Accept"
+            },
+            {
+              "value": "2022-11-28",
+              "name": "X-GitHub-Api-Version"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "30895fd4-5e6e-48cf-882d-a46845c70085",
+      "name": "Find existing issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Drop new gaps that already have an open issue with the same title prefix,\n// so a retried or re-sent scan never opens a duplicate.\n// The search request runs once per \"New gaps\" item, in the same order.\nconst wanted = $('New gaps').all();\nconst out = [];\n$input.all().forEach((item, i) => {\n  const want = wanted[i] && wanted[i].json;\n  if (!want) return;\n  const exists = (item.json.items || [])\n    .some((issue) => String(issue.title).startsWith(want.prefix));\n  if (!exists) out.push({ json: want });\n});\nreturn out;"
+      },
+      "id": "7f383625-f585-4f0a-81aa-9ceaa3f4fd54",
+      "name": "Skip existing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        300
+      ]
     }
   ],
   "connections": {
@@ -277,7 +329,7 @@
       "main": [
         [
           {
-            "node": "Open GitHub issue",
+            "node": "Find existing issue",
             "type": "main",
             "index": 0
           }
@@ -343,6 +395,28 @@
           },
           {
             "node": "Resolved gaps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find existing issue": {
+      "main": [
+        [
+          {
+            "node": "Skip existing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip existing": {
+      "main": [
+        [
+          {
+            "node": "Open GitHub issue",
             "type": "main",
             "index": 0
           }

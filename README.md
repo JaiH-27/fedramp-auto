@@ -239,7 +239,10 @@ Options:
 every scan; `notify` sends one for a result you already have. The payload lists
 **new**, **resolved** and **open** gaps since the previous scan of the same
 directory and baseline, with remediation advice for each open gap. With a
-secret, the body is signed as `X-FedRAMP-Auto-Signature: sha256=<hex>`.
+secret, `"<timestamp>.<body>"` is signed as `X-FedRAMP-Auto-Signature: sha256=<hex>`,
+with the time in `X-FedRAMP-Auto-Timestamp`, so receivers can reject replays
+older than 5 minutes. `X-FedRAMP-Auto-Delivery` is a per-send id that stays the
+same across retries.
 
 Resource names, file paths and infrastructure code are not sent. A failed
 webhook is reported as a warning and never changes `scan`'s exit code
