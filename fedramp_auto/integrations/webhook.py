@@ -23,9 +23,13 @@ ref, commit and URL are included so tickets can link back to it.
 
 Signing
 -------
-With a secret, the raw request body is signed with HMAC-SHA256 and sent as
-``X-FedRAMP-Auto-Signature: sha256=<hex>`` (the same scheme GitHub uses), so
-the receiver can reject requests that did not come from your scanner.
+Every request carries ``X-FedRAMP-Auto-Delivery`` (a random id, the same on
+retries, so a receiver can drop duplicates) and ``X-FedRAMP-Auto-Timestamp``
+(Unix seconds when it was sent).  With a secret, ``"<timestamp>.<raw body>"``
+is signed with HMAC-SHA256 and sent as ``X-FedRAMP-Auto-Signature:
+sha256=<hex>``.  Signing the timestamp means a captured request cannot be
+replayed later with a fresh time: receivers should reject requests whose
+timestamp is more than ``REPLAY_WINDOW`` seconds away from their clock.
 
 Uses only the standard library.
 """
@@ -39,6 +43,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,6 +56,9 @@ EVENT = "fedramp_auto.scan.completed"
 SCHEMA_VERSION = 1
 SIGNATURE_HEADER = "X-FedRAMP-Auto-Signature"
 EVENT_HEADER = "X-FedRAMP-Auto-Event"
+DELIVERY_HEADER = "X-FedRAMP-Auto-Delivery"
+TIMESTAMP_HEADER = "X-FedRAMP-Auto-Timestamp"
+REPLAY_WINDOW = 300  # seconds a receiver should accept a timestamp either side of now
 DEFAULT_TIMEOUT = 15.0
 DEFAULT_RETRIES = 2  # extra attempts after the first, for 5xx / network errors
 
@@ -161,21 +169,31 @@ def encode(payload: dict[str, Any]) -> bytes:
     return json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def sign(body: bytes, secret: str) -> str:
-    """``sha256=<hex>`` HMAC of *body*."""
-    digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+def sign(body: bytes, secret: str, timestamp: int | str) -> str:
+    """``sha256=<hex>`` HMAC of ``"<timestamp>." + body``."""
+    message = f"{timestamp}.".encode("ascii") + body
+    digest = hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
     return f"sha256={digest}"
 
 
-def verify(body: bytes, secret: str, signature: str) -> bool:
-    """Receiver-side check (handy for tests and Python receivers)."""
-    return hmac.compare_digest(sign(body, secret), signature or "")
+def verify(body: bytes, secret: str, signature: str, timestamp: int | str | None, *,
+           window: int = REPLAY_WINDOW, now: float | None = None) -> bool:
+    """Receiver-side check: right signature, and a timestamp within *window* of now."""
+    try:
+        ts = int(str(timestamp))
+    except ValueError:
+        return False
+    if abs((time.time() if now is None else now) - ts) > window:
+        return False
+    return hmac.compare_digest(sign(body, secret, ts), signature or "")
 
 
 def validate_url(url: str) -> None:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise WebhookError(f"webhook URL must be http(s)://host/...: {url!r}")
+        # Never echo the URL itself: n8n and Slack URLs carry tokens
+        scheme = parts.scheme or "no"
+        raise WebhookError(f"webhook URL must be http(s)://host/... (got {scheme} scheme)")
 
 
 def redact_url(url: str) -> str:
@@ -196,17 +214,24 @@ def _post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int
 
 def send(url: str, payload: dict[str, Any], secret: str | None = None, *,
          timeout: float = DEFAULT_TIMEOUT, retries: int = DEFAULT_RETRIES,
-         sleep: Callable[[float], None] = time.sleep) -> WebhookResult:
-    """POST *payload* to *url*. Retries 5xx and network errors, not 4xx."""
+         sleep: Callable[[float], None] = time.sleep,
+         clock: Callable[[], float] = time.time) -> WebhookResult:
+    """POST *payload* to *url*. Retries 5xx and network errors, not 4xx.
+
+    Retries reuse the delivery id, so a receiver can tell them from new scans.
+    """
     validate_url(url)
     body = encode(payload)
+    timestamp = int(clock())
     headers = {
         "Content-Type": "application/json",
         "User-Agent": "fedramp-auto",
         EVENT_HEADER: str(payload.get("event", EVENT)),
+        DELIVERY_HEADER: str(uuid.uuid4()),
+        TIMESTAMP_HEADER: str(timestamp),
     }
     if secret:
-        headers[SIGNATURE_HEADER] = sign(body, secret)
+        headers[SIGNATURE_HEADER] = sign(body, secret, timestamp)
 
     last_error = ""
     for attempt in range(1, retries + 2):

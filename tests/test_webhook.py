@@ -92,19 +92,47 @@ def test_find_previous_picks_newest_earlier_scan_of_same_target_and_baseline(tmp
 
 # ── Signing and delivery ──────────────────────────────────────────────────────
 
+NOW = 1_800_000_000
+
+
 def test_sign_and_verify():
     body = b'{"a":1}'
-    sig = wh.sign(body, SECRET)
+    sig = wh.sign(body, SECRET, NOW)
     assert sig.startswith("sha256=") and len(sig) == 7 + 64
-    assert wh.verify(body, SECRET, sig)
-    assert not wh.verify(body + b" ", SECRET, sig)
-    assert not wh.verify(body, "wrong", sig)
+    assert wh.verify(body, SECRET, sig, NOW, now=NOW)
+    assert not wh.verify(body + b" ", SECRET, sig, NOW, now=NOW)
+    assert not wh.verify(body, "wrong", sig, NOW, now=NOW)
+
+
+def test_signature_covers_the_timestamp():
+    body = b'{"a":1}'
+    sig = wh.sign(body, SECRET, NOW)
+    # Replaying with a fresh timestamp header does not verify
+    assert not wh.verify(body, SECRET, sig, NOW + 600, now=NOW + 600)
+
+
+@pytest.mark.parametrize("age", [wh.REPLAY_WINDOW + 1, -(wh.REPLAY_WINDOW + 1)])
+def test_verify_rejects_stale_or_future_timestamps(age):
+    body = b'{"a":1}'
+    sig = wh.sign(body, SECRET, NOW)
+    assert not wh.verify(body, SECRET, sig, NOW, now=NOW + age)
+
+
+@pytest.mark.parametrize("ts", [None, "", "abc"])
+def test_verify_rejects_missing_timestamp(ts):
+    assert not wh.verify(b"{}", SECRET, wh.sign(b"{}", SECRET, NOW), ts, now=NOW)
 
 
 @pytest.mark.parametrize("url", ["ftp://x/y", "localhost:5678/webhook", "", "https://"])
 def test_rejects_non_http_urls(url):
     with pytest.raises(wh.WebhookError):
         wh.validate_url(url)
+
+
+def test_invalid_url_error_does_not_echo_the_url():
+    with pytest.raises(wh.WebhookError) as exc:
+        wh.validate_url("htps://hooks.example.com/webhook/secret-token")
+    assert "secret-token" not in str(exc.value)
 
 
 def test_redact_url_drops_tokens():
@@ -163,8 +191,36 @@ def test_send_posts_signed_json(receiver):
     headers, body = rx.received[0]
     assert headers["Content-Type"] == "application/json"
     assert headers[wh.EVENT_HEADER] == wh.EVENT
-    assert wh.verify(body, SECRET, headers[wh.SIGNATURE_HEADER])
+    ts = headers[wh.TIMESTAMP_HEADER]
+    assert wh.verify(body, SECRET, headers[wh.SIGNATURE_HEADER], ts)
+    assert len(headers[wh.DELIVERY_HEADER]) == 36
     assert json.loads(body) == payload
+
+
+def test_retries_reuse_delivery_id_and_signature(monkeypatch):
+    sent = []
+    outcomes = [urllib.error.HTTPError("u", 503, "busy", {}, None), 200]
+
+    def fake_post(url, body, headers, timeout):
+        sent.append(dict(headers))
+        o = outcomes.pop(0)
+        if isinstance(o, Exception):
+            raise o
+        return o
+
+    monkeypatch.setattr(wh, "_post", fake_post)
+    wh.send("https://example.com/hook", {"event": wh.EVENT}, SECRET, sleep=lambda s: None)
+    assert len(sent) == 2
+    for key in (wh.DELIVERY_HEADER, wh.TIMESTAMP_HEADER, wh.SIGNATURE_HEADER):
+        assert sent[0][key] == sent[1][key]
+
+
+def test_each_send_gets_a_new_delivery_id(receiver):
+    url, rx = receiver
+    wh.send(url, {"event": wh.EVENT}, SECRET)
+    wh.send(url, {"event": wh.EVENT}, SECRET)
+    ids = {h[wh.DELIVERY_HEADER] for h, _ in rx.received}
+    assert len(ids) == 2
 
 
 def test_send_without_secret_is_unsigned(receiver):
@@ -220,7 +276,7 @@ def test_scan_with_webhook_sends_diff_against_the_previous_scan(tmp_path, receiv
 
     (h1, b1), (h2, b2) = rx.received
     p1, p2 = json.loads(b1), json.loads(b2)
-    assert wh.verify(b2, SECRET, h2[wh.SIGNATURE_HEADER])
+    assert wh.verify(b2, SECRET, h2[wh.SIGNATURE_HEADER], h2[wh.TIMESTAMP_HEADER])
     assert p1["summary"]["has_previous"] is False
     assert p2["summary"]["has_previous"] is True
     assert p2["summary"]["new_gaps"] == 0 and p2["summary"]["resolved_gaps"] == 0
