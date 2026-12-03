@@ -5,8 +5,8 @@ Shared notes for Codex and Claude. Read this before project work and update it w
 ## Current state
 
 - GitHub repository: https://github.com/JaiH-27/fedramp-auto
-- Working branch: `fix/official-ksi-catalogue`
-- `fix/official-ksi-catalogue` fixes issue #18 (check IDs are not FedRAMP's official KSIs); PR opened to merge it into `main`.
+- Default branch: `main`. Start new work on a fresh branch from it.
+- PR #20 (official KSI catalogue + this handoff file) merged into `main` on 2026-12-03, closing issue #18.
 - The dashboard's Official KSIs view presents mapped control evidence; it does not claim pass/fail status.
 
 ## Working agreement
