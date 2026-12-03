@@ -77,6 +77,7 @@ class ParsedResource:
     resource_name: str          # e.g. "my_bucket"
     attributes: dict[str, Any]  # sanitized attribute map
     source_file: str            # relative path of the originating .tf file
+    source_line: int | None = None  # 1-based line where the block starts, if known
 
     @property
     def identifier(self) -> str:
@@ -140,6 +141,18 @@ def _sanitize_attributes(raw: dict[str, Any]) -> dict[str, Any]:
 
 # ── HCL parsing ───────────────────────────────────────────────────────────────
 
+_META_KEYS = ("__start_line__", "__end_line__")
+
+
+def _strip_meta(value: Any) -> Any:
+    """Drop python-hcl2's line metadata from nested blocks."""
+    if isinstance(value, dict):
+        return {k: _strip_meta(v) for k, v in value.items() if k not in _META_KEYS}
+    if isinstance(value, list):
+        return [_strip_meta(v) for v in value]
+    return value
+
+
 def _parse_file(path: Path) -> tuple[list[ParsedResource], list[str]]:
     """Parse a single .tf file.  Returns (resources, errors)."""
     resources: list[ParsedResource] = []
@@ -147,7 +160,7 @@ def _parse_file(path: Path) -> tuple[list[ParsedResource], list[str]]:
 
     try:
         with path.open("r", encoding="utf-8") as fh:
-            tf = hcl2.load(fh)
+            tf = hcl2.load(fh, with_meta=True)
     except Exception as exc:  # noqa: BLE001
         errors.append(f"{path}: {exc}")
         return resources, errors
@@ -171,13 +184,15 @@ def _parse_file(path: Path) -> tuple[list[ParsedResource], list[str]]:
                 resource_name = resource_name_raw.strip('"')
                 if not isinstance(attrs, dict):
                     continue
-                sanitized = _sanitize_attributes(attrs)
+                start = attrs.get("__start_line__")
+                sanitized = _sanitize_attributes(_strip_meta(attrs))
                 resources.append(
                     ParsedResource(
                         resource_type=resource_type,
                         resource_name=resource_name,
                         attributes=sanitized,
                         source_file=str(path),
+                        source_line=start if isinstance(start, int) else None,
                     )
                 )
 
