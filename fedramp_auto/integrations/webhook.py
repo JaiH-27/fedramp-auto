@@ -1,8 +1,8 @@
 """
 fedramp_auto.integrations.webhook
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-POSTs a summary of a scan to a URL you choose, so a workflow tool such as
-n8n (see ``examples/n8n``) can open tickets, send alerts or file evidence.
+POSTs a summary of a scan to a URL you choose, so your own endpoint or
+automation can open tickets, send alerts or file evidence.
 
 The payload says what changed since the previous scan of the same target and
 baseline (taken from ``output/history/``):
@@ -191,13 +191,13 @@ def verify(body: bytes, secret: str, signature: str, timestamp: int | str | None
 def validate_url(url: str) -> None:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        # Never echo the URL itself: n8n and Slack URLs carry tokens
+        # Never echo the URL itself: webhook URLs often carry tokens
         scheme = parts.scheme or "no"
         raise WebhookError(f"webhook URL must be http(s)://host/... (got {scheme} scheme)")
 
 
 def redact_url(url: str) -> str:
-    """Scheme, host and path only; n8n and Slack URLs carry tokens in the path or query."""
+    """Scheme, host and path only; webhook URLs often carry tokens in the path or query."""
     parts = urlsplit(url)
     path = parts.path
     if len(path) > 12:

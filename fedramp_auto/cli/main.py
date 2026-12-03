@@ -9,7 +9,7 @@ Commands
   report    Print or export a gap report from a previous scan result.
   validate  Run the FedRAMP OSCAL schema validator against an SSP file.
   dashboard Browse scan results in a local web page.
-  notify    Send a scan summary to a webhook (e.g. n8n).
+  notify    Send a scan summary to a webhook.
 
 Usage
 -----
@@ -186,7 +186,7 @@ def scan(
     webhook: Annotated[
         str | None,
         typer.Option("--webhook", envvar="FEDRAMP_WEBHOOK_URL",
-                     help="POST a scan summary to this URL (e.g. an n8n webhook)"),
+                     help="POST a scan summary to this URL after the scan"),
     ] = None,
     webhook_secret: Annotated[
         str | None,
@@ -535,7 +535,7 @@ def notify(
     webhook: Annotated[
         str,
         typer.Option("--webhook", envvar="FEDRAMP_WEBHOOK_URL",
-                     help="URL to POST the scan summary to (e.g. an n8n webhook)"),
+                     help="URL to POST the scan summary to"),
     ],
     webhook_secret: Annotated[
         str | None,
@@ -549,7 +549,7 @@ def notify(
     ] = None,
 ) -> None:
     """
-    Send a saved scan result to a webhook (n8n, Zapier, your own endpoint).
+    Send a saved scan result to a webhook (any HTTPS endpoint you control).
 
     The payload lists new, resolved and open gaps with remediation advice.
     Resource names, file paths and infrastructure code are not sent.
