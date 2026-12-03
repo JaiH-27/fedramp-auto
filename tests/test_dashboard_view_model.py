@@ -95,3 +95,17 @@ def test_shorten_paths_handles_windows_and_posix():
 def test_view_model_is_json_serialisable(scan):
     group = ScanGroup(scan["target"], scan["baseline"], [scan])
     assert json.dumps(build_view_model([group]))
+
+
+def test_official_ksis_are_reported_as_evidence_for_every_format(scan):
+    official = build_scan(scan)["official"]
+    assert official["total"] == 46
+    assert 0 < official["with_evidence"] < official["total"]
+
+
+def test_results_saved_before_official_ksis_existed_still_work():
+    view = build_scan({
+        "generated_at": "2026-11-05T10:00:00+00:00", "target": "t", "baseline": "low",
+        "coverage_pct": 0.0, "gaps": [],
+    })
+    assert view["official"]["with_evidence"] == 0

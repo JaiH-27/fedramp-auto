@@ -19,6 +19,7 @@ from typing import Any
 
 from fedramp_auto.dashboard.loader import ScanGroup
 from fedramp_auto.gaps.detector import ksis_for_baseline
+from fedramp_auto.gaps.official import assess_evidence
 
 SEVERITIES: tuple[str, ...] = ("critical", "high", "medium", "low")
 _PATH_SEPARATOR = re.compile(r"[\\/]+")
@@ -125,6 +126,7 @@ def build_scan(scan: dict[str, Any]) -> dict[str, Any]:
         },
         "ksis": _ksi_rows(scan),
         "remediations": _remediations(scan),
+        "official": assess_evidence(scan.get("satisfied_control_ids", [])),
     }
 
 
