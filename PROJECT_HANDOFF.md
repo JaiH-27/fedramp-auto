@@ -6,8 +6,7 @@ Shared notes for Codex and Claude. Read this before project work and update it w
 
 - GitHub repository: https://github.com/JaiH-27/fedramp-auto
 - Working branch: `fix/official-ksi-catalogue`
-- Latest pushed commit: `7f006f2` — Add official KSI evidence dashboard view
-- This branch is published on GitHub but has not been merged into `main`.
+- `fix/official-ksi-catalogue` fixes issue #18 (check IDs are not FedRAMP's official KSIs); PR opened to merge it into `main`.
 - The dashboard's Official KSIs view presents mapped control evidence; it does not claim pass/fail status.
 
 ## Working agreement
@@ -16,6 +15,14 @@ Shared notes for Codex and Claude. Read this before project work and update it w
 - After a meaningful change, update this file with the new branch/commit and any open follow-up.
 - Keep agent-specific setup in `AGENTS.md` and `CLAUDE.md`; keep shared project context here.
 
-## Open follow-up
+- Merge PRs with `gh pr merge N --merge`, never squash (squashing loses the user's commit history/contributions).
+- PR descriptions should say `Closes #N` for the issue they resolve.
 
-- Decide whether to open a pull request for `fix/official-ksi-catalogue` and merge it into `main`.
+## Open pull requests
+
+- #17 `chore/bump-actions`: moves GitHub Actions off the deprecated Node.js 20 runtime.
+- #19 `feat/webhook-n8n`: signed scan webhooks and an n8n workflow example.
+
+## Open issues
+
+- #11 GitHub App: org-wide install with Checks API annotations.
