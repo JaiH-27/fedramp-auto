@@ -107,3 +107,24 @@ def test_parse_missing_dir_raises():
 def test_parse_empty_dir(tmp_path):
     result = parse_directory(tmp_path)
     assert result.resources == []
+
+
+def test_records_block_start_line(parsed):
+    lines = {r.identifier: r.source_line for r in parsed.resources}
+    assert lines["aws_s3_bucket.audit_logs"] == 4
+    assert lines["aws_iam_role.app_role"] == 36
+    assert all(isinstance(n, int) and n > 0 for n in lines.values())
+
+
+def test_line_metadata_does_not_leak_into_attributes(tmp_path):
+    tf = tmp_path / "nested.tf"
+    tf.write_text(
+        '\n\nresource "aws_s3_bucket" "b" {\n'
+        '  bucket = "x"\n'
+        '  versioning {\n    enabled = true\n  }\n'
+        '}\n'
+    )
+    res = parse_file(tf).resources[0]
+    assert res.source_line == 3
+    assert "__start_line__" not in str(res.attributes)
+    assert "__end_line__" not in str(res.attributes)

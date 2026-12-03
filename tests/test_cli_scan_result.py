@@ -31,6 +31,11 @@ def test_scan_result_names_the_scanned_directory_without_its_full_path(tmp_path)
     assert _scan(tmp_path)["target"] == "terraform"
 
 
+def test_scan_result_records_each_resource_line(tmp_path):
+    lines = {r["identifier"]: r["source_line"] for r in _scan(tmp_path)["resources"]}
+    assert lines["aws_s3_bucket.audit_logs"] == 4
+
+
 def test_report_still_reads_results_saved_without_the_new_fields(tmp_path):
     data = _scan(tmp_path)
     del data["generated_at"], data["target"]

@@ -333,6 +333,7 @@ def scan(
             {
                 "identifier": rm.resource.identifier,
                 "source_file": rm.resource.source_file,
+                "source_line": rm.resource.source_line,
                 "controls": [
                     {"control_id": c.control_id, "rationale": c.rationale, "source": c.source}
                     for c in rm.controls
