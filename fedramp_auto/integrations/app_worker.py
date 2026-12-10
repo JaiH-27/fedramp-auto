@@ -141,3 +141,25 @@ class Worker:
             except Exception:  # one bad job must not stop the receiver
                 log.exception("job %s for %s#%s failed", job.delivery_id,
                               job.repo_full_name, job.pr_number)
+
+
+def make_run_job(
+    mint_token: Callable[[ScanJob], str],
+    get_pr_diff: Callable[[ScanJob, str], str],
+    publish: Callable[[ScanJob, str, dict[str, Any], list[dict[str, Any]]], None],
+    **process_kwargs: Any,
+) -> Callable[[ScanJob], list[dict[str, Any]]]:
+    """A worker callback that mints a fresh installation token for every job.
+
+    Installation tokens expire after an hour, so one minted at startup would
+    fail later; minting per job also scopes each token to that installation.
+    """
+    def run_job(job: ScanJob) -> list[dict[str, Any]]:
+        token = mint_token(job)
+        return process_job(
+            job, token,
+            get_diff=lambda j: get_pr_diff(j, token),
+            publish=lambda j, result, notes: publish(j, token, result, notes),
+            **process_kwargs,
+        )
+    return run_job
