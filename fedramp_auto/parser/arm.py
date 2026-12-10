@@ -15,6 +15,9 @@ Key design decisions:
     from defaultValue / variables so static rules can see real settings.
     secureString / secureObject parameters are never resolved.
   - Sanitization reuses the Terraform parser's secret redaction.
+  - Each resource records the line where it starts (source_line): the "{" of
+    an array element, or the symbolic-name key in languageVersion 2.0.  It is
+    left as None if the file's positions can't be read.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from fedramp_auto.parser.json_lines import JsonPos, locate
 from fedramp_auto.parser.terraform import ParsedResource, ParseResult, _sanitize_attributes
 
 log = logging.getLogger(__name__)
@@ -92,15 +96,26 @@ def _resolve(value: Any, params: dict[str, Any], variables: dict[str, Any], dept
 
 # ── Resource extraction ───────────────────────────────────────────────────────
 
-def _iter_resources(raw: Any) -> list[tuple[str | None, dict[str, Any]]]:
+def _iter_resources(
+    raw: Any, pos: JsonPos | None
+) -> list[tuple[str | None, dict[str, Any], JsonPos | None]]:
     """
     ARM templates hold resources as a list; languageVersion 2.0 (Bicep output)
-    uses a dict keyed by symbolic name.  Returns (symbolic_name, resource) pairs.
+    uses a dict keyed by symbolic name.  Returns (symbolic_name, resource,
+    position) triples; position is None when line information is unavailable.
     """
     if isinstance(raw, list):
-        return [(None, r) for r in raw if isinstance(r, dict)]
+        return [
+            (None, r, pos.item(i) if pos else None)
+            for i, r in enumerate(raw)
+            if isinstance(r, dict)
+        ]
     if isinstance(raw, dict):
-        return [(k, r) for k, r in raw.items() if isinstance(r, dict)]
+        return [
+            (k, r, pos.member(k) if pos else None)
+            for k, r in raw.items()
+            if isinstance(r, dict)
+        ]
     return []
 
 
@@ -111,8 +126,9 @@ def _collect(
     variables: dict[str, Any],
     source_file: str,
     out: list[ParsedResource],
+    pos: JsonPos | None = None,
 ) -> None:
-    for symbolic, res in _iter_resources(raw_resources):
+    for symbolic, res, res_pos in _iter_resources(raw_resources, pos):
         rtype = str(res.get("type", "")).strip()
         if not rtype:
             continue
@@ -131,11 +147,15 @@ def _collect(
                 resource_name=name,
                 attributes=_sanitize_attributes(attrs),
                 source_file=source_file,
+                source_line=res_pos.line if res_pos else None,
             )
         )
 
         if res.get("resources"):
-            _collect(res["resources"], rtype, params, variables, source_file, out)
+            _collect(
+                res["resources"], rtype, params, variables, source_file, out,
+                res_pos.member("resources") if res_pos else None,
+            )
 
 
 def _parse_template(path: Path) -> tuple[list[ParsedResource], list[str], bool]:
@@ -158,7 +178,11 @@ def _parse_template(path: Path) -> tuple[list[ParsedResource], list[str], bool]:
 
     params, variables = _build_lookup(doc)
     resources: list[ParsedResource] = []
-    _collect(doc["resources"], None, params, variables, str(path), resources)
+    root = locate(text)
+    _collect(
+        doc["resources"], None, params, variables, str(path), resources,
+        root.member("resources") if root else None,
+    )
     log.debug("Parsed %d ARM resource(s) from %s", len(resources), path)
     return resources, [], True
 
