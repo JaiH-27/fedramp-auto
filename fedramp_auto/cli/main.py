@@ -642,6 +642,79 @@ def dashboard(
         server.server_close()
 
 
+# ── serve-app command ─────────────────────────────────────────────────────────
+
+APP_ENV_VARS = ("FEDRAMP_APP_ID", "FEDRAMP_APP_PRIVATE_KEY_FILE", "FEDRAMP_APP_WEBHOOK_SECRET")
+
+
+@app.command("serve-app")
+def serve_app(
+    host: Annotated[
+        str, typer.Option("--host", help="Interface to listen on (keep 127.0.0.1 behind a proxy)")
+    ] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", "-p", help="Port to listen on")] = 8787,
+    use_llm: Annotated[
+        bool, typer.Option("--llm", help="Allow the local Ollama fallback during scans")
+    ] = False,
+) -> None:
+    """
+    Run a self-hosted GitHub App receiver that annotates pull requests.
+
+    Each opened or updated pull request is checked out on this machine, scanned,
+    and answered with a neutral "FedRAMP-Auto control mapping" check run whose
+    notice annotations sit on the changed resources. Code never leaves this
+    machine; GitHub receives only resource names, paths, lines, control IDs,
+    rationales and coverage numbers.
+
+    Secrets are read from the environment only (never flags, so they stay out
+    of shell history): FEDRAMP_APP_ID, FEDRAMP_APP_PRIVATE_KEY_FILE and
+    FEDRAMP_APP_WEBHOOK_SECRET. Needs the github-app extra:
+    pip install "fedramp-auto[github-app]".
+    """
+    import logging
+    import os
+
+    missing = [name for name in APP_ENV_VARS if not os.environ.get(name)]
+    if missing:
+        err_console.print(f"[red]Set {', '.join(missing)} in the environment.[/red]")
+        raise typer.Exit(1)
+    try:
+        import jwt  # noqa: F401
+    except ImportError as exc:
+        err_console.print('[red]GitHub App auth needs PyJWT: '
+                          'pip install "fedramp-auto[github-app]"[/red]')
+        raise typer.Exit(1) from exc
+    key_file = Path(os.environ["FEDRAMP_APP_PRIVATE_KEY_FILE"])
+    try:
+        private_key = key_file.read_text(encoding="utf-8")
+    except OSError as exc:
+        err_console.print(f"[red]Cannot read the App private key: {exc}[/red]")
+        raise typer.Exit(1) from exc
+
+    from functools import partial
+
+    from fedramp_auto.ci import checks_api
+    from fedramp_auto.integrations.app_server import serve
+    from fedramp_auto.integrations.app_worker import make_run_job, scan_checkout
+
+    app_id = os.environ["FEDRAMP_APP_ID"]
+    run_job = make_run_job(
+        mint_token=lambda job: checks_api.installation_token(
+            app_id, private_key, job.installation_id),
+        get_pr_diff=checks_api.get_pr_diff,
+        publish=checks_api.publish,
+        scan=partial(scan_checkout, use_llm=use_llm),
+    )
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    console.print(f"[green]GitHub App receiver on[/green] http://{host}:{port}/  "
+                  "[dim](Ctrl+C to stop)[/dim]")
+    try:
+        serve(os.environ["FEDRAMP_APP_WEBHOOK_SECRET"], run_job, host, port)
+    except OSError as exc:
+        err_console.print(f"[red]Could not listen on {host}:{port}: {exc}[/red]")
+        raise typer.Exit(1) from exc
+
+
 # ── validate command ──────────────────────────────────────────────────────────
 
 @app.command()

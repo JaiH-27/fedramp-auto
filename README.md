@@ -256,6 +256,37 @@ Resource names, file paths and infrastructure code are not sent. A failed
 webhook is reported as a warning and never changes `scan`'s exit code
 (`notify` exits 1).
 
+### `fedramp-auto serve-app`: self-hosted GitHub App
+
+One install covers every repository in an organisation, and reviewers see
+**notice** annotations on the resources a pull request changed ("maps to
+AU-9, SC-28"). The check run's conclusion is always *neutral*: it reports
+evidence mappings, never pass or fail. Gaps stay in the summary.
+
+The receiver runs on your own machine. Each pull request's head commit is
+checked out into a temp folder, scanned locally and deleted afterwards.
+
+1. Create a GitHub App with permissions **Checks: write**, **Contents: read**
+   and **Pull requests: read**. Subscribe it to **Pull request** events and set
+   a webhook secret. Download its private key, then install the App on your
+   repositories.
+2. Run the receiver. Secrets come from the environment only:
+
+   ```bash
+   pip install "fedramp-auto[github-app]"
+   export FEDRAMP_APP_ID=123456
+   export FEDRAMP_APP_PRIVATE_KEY_FILE=/secure/path/app.private-key.pem
+   export FEDRAMP_APP_WEBHOOK_SECRET=...   # the App's webhook secret
+   fedramp-auto serve-app                   # listens on 127.0.0.1:8787
+   ```
+
+3. Point the App's webhook URL at the receiver through your own HTTPS reverse
+   proxy or tunnel. `GET /` is a health check.
+
+Deliveries with a missing or wrong `X-Hub-Signature-256` are rejected before
+they are read, and repeat deliveries are ignored. `--llm` allows the local
+Ollama fallback during scans; it is off by default.
+
 ### `fedramp-auto dashboard`
 
 ```
