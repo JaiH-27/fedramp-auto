@@ -60,6 +60,16 @@
     "reviewed_on": null
   },
   {
+    "id": "aws-rds-no-backup-retention",
+    "resource_type": "aws_db_instance",
+    "attributes": {"storage_encrypted": false, "backup_retention_period": 0, "multi_az": false},
+    "expected_controls": [],
+    "review_status": "provisional",
+    "label_basis": "Zero retention is the negative control for the CP-9 non-zero predicate; no encryption, SI-12 retention, or multi-AZ controls should map.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
     "id": "aws-cloudtrail-log-validation-and-global-events",
     "resource_type": "aws_cloudtrail",
     "attributes": {"enable_log_file_validation": true, "include_global_service_events": true, "is_multi_region_trail": false},
