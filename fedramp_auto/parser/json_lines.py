@@ -108,8 +108,11 @@ class _Walker:
 
 def locate(text: str) -> JsonPos | None:
     """Return the position tree for *text*, or None if it can't be walked."""
+    walker = _Walker(text)
     try:
-        node, _ = _Walker(text).value(0)
+        node, end = walker.value(0)
     except (ValueError, IndexError, RecursionError):
         return None
+    if walker.skip(end) != len(text):
+        return None  # trailing text: not a single JSON document
     return node

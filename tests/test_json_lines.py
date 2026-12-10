@@ -82,6 +82,12 @@ def test_duplicate_keys_keep_the_last_like_json_loads():
     '[1 2]',
     '{"a": tru}',
     '{a: 1}',
+    '{} trailing',
+    '[1]]',
 ])
 def test_malformed_input_returns_none(text):
     assert locate(text) is None
+
+
+def test_trailing_whitespace_is_allowed():
+    assert locate('{"a": 1}\n\n  ').member("a").line == 1
