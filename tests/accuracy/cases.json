@@ -1,0 +1,82 @@
+[
+  {
+    "id": "aws-s3-public-block-complete",
+    "resource_type": "aws_s3_bucket_public_access_block",
+    "attributes": {"block_public_acls": true, "block_public_policy": true, "ignore_public_acls": true, "restrict_public_buckets": true},
+    "expected_controls": ["AC-3", "AC-22", "SC-7"],
+    "review_status": "provisional",
+    "label_basis": "Existing static rule requires both block_public_acls and block_public_policy; validate whether all three control claims are sufficiently supported.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
+    "id": "aws-s3-public-block-partial",
+    "resource_type": "aws_s3_bucket_public_access_block",
+    "attributes": {"block_public_acls": true, "block_public_policy": false},
+    "expected_controls": [],
+    "review_status": "provisional",
+    "label_basis": "Negative configuration variant for the existing all-or-nothing public-access-block predicate.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
+    "id": "aws-s3-versioning-enabled",
+    "resource_type": "aws_s3_bucket_versioning",
+    "attributes": {"versioning_configuration": {"status": "Enabled"}},
+    "expected_controls": ["AU-9", "CP-9"],
+    "review_status": "provisional",
+    "label_basis": "Existing static rule maps enabled bucket versioning to audit-information protection and backup; validate the rationale for each control.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
+    "id": "aws-s3-versioning-suspended",
+    "resource_type": "aws_s3_bucket_versioning",
+    "attributes": {"versioning_configuration": {"status": "Suspended"}},
+    "expected_controls": [],
+    "review_status": "provisional",
+    "label_basis": "Negative status variant for the enabled-versioning predicate.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
+    "id": "aws-rds-encrypted-retained-multi-az",
+    "resource_type": "aws_db_instance",
+    "attributes": {"storage_encrypted": true, "backup_retention_period": 35, "multi_az": true},
+    "expected_controls": ["CP-9", "SC-28", "SC-5", "SC-6", "SI-12"],
+    "review_status": "provisional",
+    "label_basis": "Existing predicates map encryption, 35-day backups, and multi-AZ; validate support claims and retention threshold.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
+    "id": "aws-rds-unencrypted-short-retention-single-az",
+    "resource_type": "aws_db_instance",
+    "attributes": {"storage_encrypted": false, "backup_retention_period": 7, "multi_az": false},
+    "expected_controls": [],
+    "review_status": "provisional",
+    "label_basis": "Negative variant for encryption, 35-day retention, and multi-AZ predicates.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
+    "id": "aws-cloudtrail-log-validation-and-global-events",
+    "resource_type": "aws_cloudtrail",
+    "attributes": {"enable_log_file_validation": true, "include_global_service_events": true, "is_multi_region_trail": false},
+    "expected_controls": ["AU-2", "AU-3", "AU-6", "AU-9", "AU-12"],
+    "review_status": "provisional",
+    "label_basis": "Existing static rules map CloudTrail presence and selected flags to audit controls; validate that presence alone supports each mapping.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  },
+  {
+    "id": "unknown-resource-not-overmapped",
+    "resource_type": "aws_example_unmapped_service",
+    "attributes": {"enabled": true, "encrypted": true},
+    "expected_controls": [],
+    "review_status": "provisional",
+    "label_basis": "Unsupported resource type should produce no static mappings; this probes accidental broad fallback rules.",
+    "reviewed_by": null,
+    "reviewed_on": null
+  }
+]
