@@ -273,3 +273,8 @@ def test_records_logical_id_line_in_synthesized_template(parsed):
 
 def test_every_resource_has_a_line(parsed):
     assert all(isinstance(r.source_line, int) and r.source_line > 0 for r in parsed.resources)
+
+def test_records_logical_id_end_line(parsed):
+    ends = {r.resource_name: (r.source_line, r.source_end_line) for r in parsed.resources}
+    assert ends["AuditStack/AuditKey"] == (11, 20)
+    assert ends["AuditStack/AuditBucket"] == (21, 32)

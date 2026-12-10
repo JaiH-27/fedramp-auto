@@ -78,6 +78,7 @@ class ParsedResource:
     attributes: dict[str, Any]  # sanitized attribute map
     source_file: str            # relative path of the originating .tf file
     source_line: int | None = None  # 1-based line where the block starts, if known
+    source_end_line: int | None = None  # 1-based line where the block ends, if known
 
     @property
     def identifier(self) -> str:
@@ -185,6 +186,7 @@ def _parse_file(path: Path) -> tuple[list[ParsedResource], list[str]]:
                 if not isinstance(attrs, dict):
                     continue
                 start = attrs.get("__start_line__")
+                end = attrs.get("__end_line__")
                 sanitized = _sanitize_attributes(_strip_meta(attrs))
                 resources.append(
                     ParsedResource(
@@ -193,6 +195,7 @@ def _parse_file(path: Path) -> tuple[list[ParsedResource], list[str]]:
                         attributes=sanitized,
                         source_file=str(path),
                         source_line=start if isinstance(start, int) else None,
+                        source_end_line=end if isinstance(end, int) else None,
                     )
                 )
 
