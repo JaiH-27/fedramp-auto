@@ -4,7 +4,7 @@ Automated FedRAMP 20x compliance engine. Point it at your Terraform, Azure ARM t
 
 **Runs 100% locally.** Your infrastructure code never leaves your machine.
 
-> **Not a compliance verdict.** The IDs this tool reports, such as `KSI-AC-1`, are its own control-based checks. They are not FedRAMP's published KSI IDs, and "KSI coverage" is the share of these checks that passed. Most official KSIs cover processes that infrastructure code cannot show. Use the results to prepare for an assessment, not to replace one.
+> **Not a compliance verdict.** The IDs this tool reports, such as `KSI-AC-1`, are its own control-based checks. They are not FedRAMP's published KSI IDs, and "KSI coverage" is the share of these checks that passed. Most official KSIs cover processes that infrastructure code cannot show. Use the results to prepare for an assessment, not to replace one. FedRAMP-Auto is not a 3PAO, does not grant or predict an authorization, and is not affiliated with or endorsed by FedRAMP or GSA.
 
 ---
 
@@ -407,4 +407,4 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). Provided as is, without warranty.
