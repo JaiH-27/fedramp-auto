@@ -148,6 +148,7 @@ def _collect(
                 attributes=_sanitize_attributes(attrs),
                 source_file=source_file,
                 source_line=res_pos.line if res_pos else None,
+                source_end_line=res_pos.end_line if res_pos else None,
             )
         )
 

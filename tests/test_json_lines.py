@@ -91,3 +91,13 @@ def test_malformed_input_returns_none(text):
 
 def test_trailing_whitespace_is_allowed():
     assert locate('{"a": 1}\n\n  ').member("a").line == 1
+
+
+def test_end_line_is_where_each_value_closes():
+    text = '{\n  "a": {\n    "b": [\n      1,\n      2\n    ]\n  },\n  "c": "x"\n}'
+    root = locate(text)
+    assert (root.line, root.end_line) == (1, 9)
+    assert (root.member("a").line, root.member("a").end_line) == (2, 7)
+    assert root.member("a").member("b").end_line == 6
+    assert root.member("a").member("b").item(1).end_line == 5
+    assert root.member("c").end_line == 8

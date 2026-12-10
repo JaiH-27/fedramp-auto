@@ -219,3 +219,8 @@ def test_records_symbolic_name_line_for_language_version_2(tmp_path):
     }, indent=2))
     lines = {r.resource_name: r.source_line for r in parse_directory(tmp_path).resources}
     assert lines == {"vault": 5, "store": 9}
+
+def test_records_resource_end_line(parsed):
+    ends = {r.identifier: (r.source_line, r.source_end_line) for r in parsed.resources}
+    assert ends["Microsoft.Storage/storageAccounts.auditlogsstore"] == (26, 51)
+    assert ends["Microsoft.Storage/storageAccounts/blobServices.default"] == (40, 49)

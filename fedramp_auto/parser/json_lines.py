@@ -10,7 +10,9 @@ that mirrors the document's objects and arrays:
 
   - an object member's line is the line of its *key*
     (``"AuditBucket": {`` → the line a reviewer would point at);
-  - an array element's line is where the element itself starts.
+  - an array element's line is where the element itself starts;
+  - every node's ``end_line`` is where its value ends (the closing bracket
+    of an object or array).
 
 Only positions are recorded; values still come from ``json.loads``.  The
 walker accepts exactly the JSON that ``json.loads`` does for valid input,
@@ -32,6 +34,7 @@ _SCALAR = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?|true|false|nu
 @dataclass
 class JsonPos:
     line: int  # 1-based
+    end_line: int = 0  # 1-based line where the value ends (its closing bracket)
     members: dict[str, JsonPos] = field(default_factory=dict)  # object children
     items: list[JsonPos] = field(default_factory=list)          # array children
 
@@ -61,6 +64,7 @@ class _Walker:
         if ch == "{":
             i = self.skip(i + 1)
             if self.text[i] == "}":
+                node.end_line = self.line(i)
                 return node, i + 1
             while True:
                 if self.text[i] != '"':
@@ -78,12 +82,14 @@ class _Walker:
                     i = self.skip(i + 1)
                     continue
                 if self.text[i] == "}":
+                    node.end_line = self.line(i)
                     return node, i + 1
                 raise ValueError(f"expected ',' or '}}' at offset {i}")
 
         if ch == "[":
             i = self.skip(i + 1)
             if self.text[i] == "]":
+                node.end_line = self.line(i)
                 return node, i + 1
             while True:
                 child, i = self.value(i)
@@ -93,16 +99,19 @@ class _Walker:
                     i += 1
                     continue
                 if self.text[i] == "]":
+                    node.end_line = self.line(i)
                     return node, i + 1
                 raise ValueError(f"expected ',' or ']' at offset {i}")
 
         if ch == '"':
             _, end = scanstring(self.text, i + 1)
+            node.end_line = self.line(end - 1)
             return node, end
 
         m = _SCALAR.match(self.text, i)
         if not m or m.end() == i:
             raise ValueError(f"unexpected character at offset {i}")
+        node.end_line = self.line(m.end() - 1)
         return node, m.end()
 
 

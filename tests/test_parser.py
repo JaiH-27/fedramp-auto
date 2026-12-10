@@ -116,6 +116,12 @@ def test_records_block_start_line(parsed):
     assert all(isinstance(n, int) and n > 0 for n in lines.values())
 
 
+def test_records_block_end_line(parsed):
+    spans = {r.identifier: (r.source_line, r.source_end_line) for r in parsed.resources}
+    assert spans["aws_s3_bucket.audit_logs"] == (4, 10)
+    assert all(start <= end for start, end in spans.values())
+
+
 def test_line_metadata_does_not_leak_into_attributes(tmp_path):
     tf = tmp_path / "nested.tf"
     tf.write_text(
