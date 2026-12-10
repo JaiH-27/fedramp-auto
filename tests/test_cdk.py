@@ -260,3 +260,16 @@ def test_terraform_backup_plan_controls():
     )
     rm = ControlMapper(llm_fallback=False).map_resource(plan)
     assert {"CP-9", "SI-12"} <= set(rm.control_ids)
+
+
+# ── Source lines ──────────────────────────────────────────────────────────────
+
+
+def test_records_logical_id_line_in_synthesized_template(parsed):
+    lines = {r.resource_name: r.source_line for r in parsed.resources}
+    assert lines["AuditStack/AuditKey"] == 11
+    assert lines["AuditStack/AuditBucket"] == 21
+    assert lines["Detector"] == 98
+
+def test_every_resource_has_a_line(parsed):
+    assert all(isinstance(r.source_line, int) and r.source_line > 0 for r in parsed.resources)

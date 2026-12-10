@@ -193,3 +193,29 @@ def test_terraform_numeric_rules_tolerate_variable_refs():
     rm = ControlMapper(llm_fallback=False).map_resource(db)
     assert "SC-28" in rm.control_ids
     assert "SI-12" not in rm.control_ids
+
+
+# ── Source lines ──────────────────────────────────────────────────────────────
+
+
+def test_records_resource_start_line(parsed):
+    lines = {r.identifier: r.source_line for r in parsed.resources}
+    assert lines["Microsoft.Storage/storageAccounts.auditlogsstore"] == 26
+    assert lines["Microsoft.KeyVault/vaults.app-kv"] == 52
+
+def test_records_nested_child_start_line(parsed):
+    lines = {r.identifier: r.source_line for r in parsed.resources}
+    assert lines["Microsoft.Storage/storageAccounts/blobServices.default"] == 40
+    assert lines["Microsoft.Sql/servers/auditingSettings.default"] == 77
+
+def test_records_symbolic_name_line_for_language_version_2(tmp_path):
+    (tmp_path / "main.json").write_text(json.dumps({
+        "$schema": ARM_SCHEMA,
+        "languageVersion": "2.0",
+        "resources": {
+            "vault": {"type": "Microsoft.KeyVault/vaults", "name": "kv"},
+            "store": {"type": "Microsoft.Storage/storageAccounts", "name": "st"},
+        },
+    }, indent=2))
+    lines = {r.resource_name: r.source_line for r in parse_directory(tmp_path).resources}
+    assert lines == {"vault": 5, "store": 9}

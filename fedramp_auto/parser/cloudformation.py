@@ -25,6 +25,10 @@ Key design decisions:
   - Attributes are the resource's ``Properties`` (PascalCase, as written by
     CloudFormation) plus ``DeletionPolicy`` when set.
   - Sanitization reuses the Terraform parser's secret redaction.
+  - Each resource records the line of its logical-ID key (source_line), or
+    None if the file's positions can't be read.  For CDK this is a line in
+    the *synthesized* template under cdk.out, not in the construct's source
+    code; use the construct path (the resource name) to find that.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from fedramp_auto.parser.json_lines import JsonPos, locate
 from fedramp_auto.parser.terraform import ParsedResource, ParseResult, _sanitize_attributes
 
 log = logging.getLogger(__name__)
@@ -108,9 +113,12 @@ def _resource_name(logical_id: str, res: dict[str, Any]) -> str:
     return logical_id
 
 
-def _collect(template: dict[str, Any], source_file: str) -> list[ParsedResource]:
+def _collect(
+    template: dict[str, Any], source_file: str, pos: JsonPos | None = None
+) -> list[ParsedResource]:
     params = _build_param_defaults(template)
     out: list[ParsedResource] = []
+    resources_pos = pos.member("Resources") if pos else None
 
     for logical_id, res in template["Resources"].items():
         if not isinstance(res, dict):
@@ -124,12 +132,14 @@ def _collect(template: dict[str, Any], source_file: str) -> list[ParsedResource]
         if isinstance(res.get("DeletionPolicy"), str):
             attrs["DeletionPolicy"] = res["DeletionPolicy"]
 
+        res_pos = resources_pos.member(logical_id) if resources_pos else None
         out.append(
             ParsedResource(
                 resource_type=rtype,
                 resource_name=_resource_name(logical_id, res),
                 attributes=_sanitize_attributes(_resolve(attrs, params)),
                 source_file=source_file,
+                source_line=res_pos.line if res_pos else None,
             )
         )
     return out
@@ -153,7 +163,7 @@ def _parse_template(path: Path) -> tuple[list[ParsedResource], list[str], bool]:
     if not is_cloudformation_template(doc):
         return [], [], False
 
-    resources = _collect(doc, str(path))
+    resources = _collect(doc, str(path), locate(text))
     log.debug("Parsed %d CloudFormation resource(s) from %s", len(resources), path)
     return resources, [], True
 

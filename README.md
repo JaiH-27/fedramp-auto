@@ -177,6 +177,12 @@ resources. Resources are named by their CDK construct path
 `{"Ref": "Param"}` is resolved from the parameter's `Default` (never for
 `NoEcho` parameters). CloudFormation YAML is not supported yet.
 
+Each resource in `scan_result.json` records where it was found: `source_file`
+and `source_line` (the line of a Terraform block, an ARM resource, or a
+CloudFormation logical ID; `null` if unknown). For CDK that line is in the
+synthesized template under `cdk.out`, not in your construct code. Use the
+construct path to find the source.
+
 Gaps get AWS CDK (TypeScript) remediation snippets automatically — see below.
 
 ### Remediation snippets: Terraform (AWS / Azure) or AWS CDK
