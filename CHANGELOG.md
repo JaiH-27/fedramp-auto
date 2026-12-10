@@ -1,0 +1,20 @@
+# Changelog
+
+Notable changes to FedRAMP-Auto are recorded here. This project has not yet published a stable release.
+
+## [0.1.0] - Unreleased
+
+### Added
+
+- Scan Terraform, Azure ARM JSON, and synthesized AWS CDK or CloudFormation templates.
+- Map infrastructure evidence to NIST 800-53 controls and generate baseline gap reports.
+- Produce remediation guidance, OSCAL SSP drafts, and a local web dashboard.
+- Run scans in GitHub Actions and update pull request comments with coverage and gap changes.
+- Send optional scan summaries to a configured webhook, with timestamped HMAC signatures when a secret is configured.
+- Show resource source locations and notice-level evidence annotations for changed resources in pull requests.
+- Compare control mappings against explicitly supplied accuracy fixtures; LLM evaluation requires human-reviewed labels and an explicitly selected local model.
+
+### Notes
+
+- Reported KSI-style identifiers are project-defined control checks; they are not FedRAMP's published KSI identifiers. Results are evidence and gap information, not a compliance determination or authorization.
+- The self-hosted GitHub App receiver and Checks API integration are in development and are not part of this unreleased entry's supported workflow yet.
