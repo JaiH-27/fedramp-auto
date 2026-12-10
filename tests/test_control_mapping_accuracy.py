@@ -27,3 +27,12 @@ def test_reviewed_labels_require_reviewer_and_date(tmp_path):
         assert "reviewer and date" in str(exc)
     else:
         raise AssertionError("reviewed labels without provenance should be rejected")
+
+
+def test_optional_llm_evaluation_requires_reviewed_labels():
+    try:
+        evaluate(load_cases(), llm_model="mistral:7b-instruct-v0.3-q4_0")
+    except ValueError as exc:
+        assert "human-reviewed case" in str(exc)
+    else:
+        raise AssertionError("LLM evaluation must not score provisional labels")

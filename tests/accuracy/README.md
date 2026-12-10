@@ -26,7 +26,9 @@ say that gold metrics are unavailable and show only provisional snapshot
 agreement. The standard test suite checks exact per-case mapper outputs and
 never calls Ollama.
 
-An LLM fallback evaluation is intentionally out of scope until the cases have
-reviewed labels. Any future model evaluation must be explicitly invoked, use a
-pinned model, and remain optional; normal CI must not need Ollama or network
-access.
+An optional LLM evaluation is available only after at least one case has
+reviewed labels. Invoke it with an explicit Ollama model name, for example
+`python -m tests.accuracy.evaluate --llm-model mistral:7b-instruct-v0.3-q4_0`.
+This explicitly selected model is recorded by the caller; the command uses the
+local Ollama endpoint and is never part of normal CI. Normal CI needs neither
+Ollama nor network access.

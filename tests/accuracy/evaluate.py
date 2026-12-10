@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import argparse
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -35,18 +36,34 @@ def load_cases(path: Path = CASES_PATH) -> list[dict[str, Any]]:
     return cases
 
 
-def evaluate(cases: list[dict[str, Any]]) -> dict[str, Any]:
-    mapper = ControlMapper(llm_fallback=False)
+def evaluate(cases: list[dict[str, Any]], *, llm_model: str | None = None) -> dict[str, Any]:
+    """Score the static mapper, or an explicitly selected LLM on reviewed cases."""
+    if llm_model is not None and not any(c["review_status"] == "reviewed" for c in cases):
+        raise ValueError("LLM evaluation requires at least one human-reviewed case")
+
+    mapper = ControlMapper(llm_fallback=False) if llm_model is None else None
+    if llm_model is not None:
+        from fedramp_auto.mapper.control_mapper import _build_llm_prompt, _call_llm
+
     counts: Counter[str] = Counter()
     mismatches: list[str] = []
     for case in cases:
+        if llm_model is not None and case["review_status"] != "reviewed":
+            continue
         resource = ParsedResource(
             resource_type=case["resource_type"],
             resource_name=case["id"],
             attributes=case["attributes"],
             source_file="<accuracy-fixture>",
         )
-        predicted = set(mapper.map_resource(resource).control_ids)
+        if llm_model is None:
+            assert mapper is not None
+            predicted = set(mapper.map_resource(resource).control_ids)
+        else:
+            llm_controls = _call_llm(
+                _build_llm_prompt(resource), llm_model, "http://localhost:11434", 120
+            )
+            predicted = {control.control_id for control in llm_controls}
         expected = set(case["expected_controls"])
         if predicted != expected:
             mismatches.append(case["id"])
@@ -71,12 +88,20 @@ def evaluate(cases: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def main() -> None:
-    result = evaluate(load_cases())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--llm-model",
+        help="explicit Ollama model name for optional evaluation; requires reviewed labels",
+    )
+    args = parser.parse_args()
+    result = evaluate(load_cases(), llm_model=args.llm_model)
     print(f"Cases: {result['case_count']} ({result['reviewed_case_count']} reviewed, "
           f"{result['provisional_case_count']} provisional)")
     if result["reviewed_case_count"]:
         print(f"Reviewed control labels: TP={result['tp']} FP={result['fp']} FN={result['fn']}; "
               f"micro precision={result['precision']:.3f}, recall={result['recall']:.3f}")
+    elif args.llm_model is not None:
+        print("No reviewed labels to score.")
     else:
         print("Gold precision/recall unavailable: no labels have been human-reviewed.")
         print("Exact provisional snapshot mismatches: "
