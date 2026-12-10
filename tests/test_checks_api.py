@@ -107,6 +107,12 @@ def test_rejects_missing_installation_token():
         client.installation_token()
 
 
+def test_requires_app_credentials_for_token_exchange():
+    client = GitHubAppChecksClient()
+    with pytest.raises(ChecksAPIError, match="App ID and private key"):
+        client.installation_token()
+
+
 def test_rejects_missing_check_run_id():
     client, _ = _client([_Response(201, {"token": "token"}), _Response(201, {})])
     with pytest.raises(ChecksAPIError, match="check-run ID"):

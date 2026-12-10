@@ -34,9 +34,9 @@ class GitHubAppChecksClient:
 
     def __init__(
         self,
-        app_id: str | int,
-        private_key: str,
-        installation_id: str | int,
+        app_id: str | int | None = None,
+        private_key: str | None = None,
+        installation_id: str | int | None = None,
         *,
         request: Request = requests.request,
         jwt_encoder: JwtEncoder | None = None,
@@ -52,6 +52,8 @@ class GitHubAppChecksClient:
         self.api_root = api_root.rstrip("/")
 
     def _jwt(self) -> str:
+        if self.app_id is None or self.private_key is None:
+            raise ChecksAPIError("App ID and private key are required for App authentication")
         encoder = self.jwt_encoder
         if encoder is None:
             try:
@@ -101,6 +103,8 @@ class GitHubAppChecksClient:
 
     def installation_token(self) -> str:
         """Exchange an App JWT for a scoped installation access token."""
+        if self.installation_id is None:
+            raise ChecksAPIError("installation ID is required for App authentication")
         body = self._call(
             "POST",
             f"/app/installations/{self.installation_id}/access_tokens",
@@ -233,9 +237,7 @@ def publish(
         f"Gap KSI IDs: {', '.join(gap_ids) if gap_ids else 'none'}"
     )
     owner, repo = job.repo_full_name.split("/", 1)
-    client = GitHubAppChecksClient(
-        "unused", "unused", "unused", request=http,
-    )
+    client = GitHubAppChecksClient(request=http)
     return client.publish_check_with_token(
         job.repo_full_name,
         job.head_sha,
