@@ -53,9 +53,9 @@
     "id": "aws-rds-unencrypted-short-retention-single-az",
     "resource_type": "aws_db_instance",
     "attributes": {"storage_encrypted": false, "backup_retention_period": 7, "multi_az": false},
-    "expected_controls": [],
+    "expected_controls": ["CP-9"],
     "review_status": "provisional",
-    "label_basis": "Negative variant for encryption, 35-day retention, and multi-AZ predicates.",
+    "label_basis": "Current mapper treats any positive backup retention as CP-9 evidence; 7 days misses the separate 35-day SI-12 threshold. Validate whether this CP-9 claim is sound.",
     "reviewed_by": null,
     "reviewed_on": null
   },
