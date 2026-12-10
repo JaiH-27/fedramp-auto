@@ -108,3 +108,26 @@ def test_worker_runs_jobs_in_order_and_survives_failures():
     assert finished.wait(5)
     worker.stop(5)
     assert done == [2, 3]
+
+
+def test_make_run_job_mints_a_token_per_job_and_passes_it_on():
+    from fedramp_auto.integrations.app_worker import make_run_job
+
+    minted, calls = [], []
+
+    def mint(job):
+        minted.append(job.installation_id)
+        return f"tok-{len(minted)}"
+
+    run = make_run_job(
+        mint,
+        get_pr_diff=lambda job, token: calls.append(("diff", token)) or "",
+        publish=lambda job, token, result, notes: calls.append(("publish", token)),
+        fetch=lambda job, token, dest: (calls.append(("fetch", token)), dest.mkdir()),
+        scan=lambda repo, out: {"resources": []},
+    )
+    run(_job())
+    run(_job())
+    assert minted == [1, 1]
+    assert calls == [("fetch", "tok-1"), ("diff", "tok-1"), ("publish", "tok-1"),
+                     ("fetch", "tok-2"), ("diff", "tok-2"), ("publish", "tok-2")]
