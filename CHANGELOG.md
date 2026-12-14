@@ -4,6 +4,8 @@ Notable changes to FedRAMP-Auto are recorded here. The first release, 0.1.0, is 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
 ### Fixed
 
 - The LLM fallback now honours `OLLAMA_TIMEOUT` and caps generation length, so a scan can no longer hang on a stalled model (#38, #45).

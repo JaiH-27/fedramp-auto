@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "fedramp-auto"
-version = "0.1.0"
+version = "0.1.1"
 description = "Map Terraform, Azure ARM and AWS CDK to NIST 800-53 and FedRAMP 20x KSI evidence, with gap reports and OSCAL SSP drafts from a local LLM"
 authors = ["Jai Harish"]
 readme = "README.md"
