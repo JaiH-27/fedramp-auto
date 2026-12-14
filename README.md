@@ -170,7 +170,9 @@ poetry run fedramp-auto scan . --format cdk
 ```
 
 Any `*.json` with a `Resources` map of `AWS::*` types is parsed, so hand-written
-CloudFormation JSON works too. CDK's own `manifest.json`, `tree.json`,
+CloudFormation JSON works too. YAML templates are not parsed yet: the scan
+counts them, warns that coverage is partial and records the count as
+`skipped_yaml_templates` in `scan_result.json`. CDK's own `manifest.json`, `tree.json`,
 `*.assets.json` and bundled asset files are skipped, as are `AWS::CDK::Metadata`
 resources. Resources are named by their CDK construct path
 (`AuditStack/AuditBucket`) rather than the hashed logical ID, and
