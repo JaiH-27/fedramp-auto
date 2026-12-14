@@ -17,4 +17,7 @@ Notable changes to FedRAMP-Auto are recorded here. This project has not yet publ
 ### Notes
 
 - Reported KSI-style identifiers are project-defined control checks; they are not FedRAMP's published KSI identifiers. Results are evidence and gap information, not a compliance determination or authorization.
-- The self-hosted GitHub App receiver and Checks API integration are in development and are not part of this unreleased entry's supported workflow yet.
+
+### Experimental
+
+- Self-hosted GitHub App receiver (`fedramp-auto serve-app`, `pip install "fedramp-auto[github-app]"`): signature-checked webhook intake on loopback, one installation token per job, local scan of the pull request head, and a neutral Checks API check run with notice annotations on changed resources. It is included in the package but is not part of the supported v0.1.0 workflow, and its interface may change. Setup: [docs/github-app.md](docs/github-app.md).
