@@ -1,8 +1,19 @@
 # Changelog
 
-Notable changes to FedRAMP-Auto are recorded here. This project has not yet published a stable release.
+Notable changes to FedRAMP-Auto are recorded here. The first release, 0.1.0, is an alpha.
 
-## [0.1.0] - Unreleased
+## [Unreleased]
+
+### Fixed
+
+- The LLM fallback now honours `OLLAMA_TIMEOUT` and caps generation length, so a scan can no longer hang on a stalled model (#38, #45).
+- CLI help text is plain ASCII (no replacement characters on legacy Windows consoles) and states that results are not a compliance assessment (#42).
+
+### Added
+
+- Scans warn when they skip CloudFormation YAML templates and record the count as `skipped_yaml_templates` in `scan_result.json` (#39, #44).
+
+## [0.1.0] - 2026-12-14
 
 ### Added
 

@@ -30,8 +30,8 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 
 ## Release — 2026-12-14
 
-- `v0.1.0` tagged on 831de45 (Jai's decision, knowing #38 is unfixed; the fix ships as 0.1.1). Release run 49344408781: build passed, PyPI publish waits for Jai's approval of the `pypi` environment. Agents never approve that step or push tags without Jai's say-so.
-- 0.1.1 candidates: #38 (Ollama timeout), #39 (CloudFormation YAML warning), #42 (ASCII CLI help, no "compliance engine" claim). Release them by bumping `version` in pyproject.toml, moving CHANGELOG entries under `[0.1.1]`, and tagging `v0.1.1`.
+- **v0.1.0 released 2026-12-14**: tag on 831de45 (Jai's decision, knowing #38 was unfixed), published to PyPI (`pip install fedramp-auto`) through trusted publishing after Jai approved the `pypi` environment, and the GitHub release includes the wheel and sdist. Agents never approve that step or push tags without Jai's say-so.
+- Merged for 0.1.1: #45 (Ollama timeout, closes #38), #44 (CloudFormation YAML skip warning, refs #39), #42 (ASCII CLI help without the "compliance engine" claim). To release: bump `version` in pyproject.toml, move CHANGELOG `[Unreleased]` to `[0.1.1] - <date>`, merge, then tag `v0.1.1` on main.
 
 ## In progress — 2026-12-14
 
@@ -48,5 +48,5 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 ## Open issues
 
 - #11 self-hosted GitHub App with Checks API annotations. Implementation merged (#33, #32); setup docs pending. Planned for v0.2.
-- #38 LLM fallback ignores `OLLAMA_TIMEOUT`, so a default scan (LLM on) can hang. Found in the pilot; blocks v0.1.0.
+- #39 CloudFormation YAML parsing (the skip warning shipped via #44; a real parser needs CloudFormation short-form tags and line numbers).
 - #30 v0.1.0 release checklist. Do not tag/publish until Jai chooses to release and the checklist is complete.
