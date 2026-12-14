@@ -77,6 +77,8 @@ def test_publishes_neutral_check_and_batches_annotations():
     create_payload = calls[1][2]["json"]
     assert create_payload["status"] == "in_progress"
     assert create_payload["head_sha"] == "a" * 40
+    assert create_payload["details_url"] == "https://github.com/owner/repo/pull/1"
+    assert all("details_url" not in call[2]["json"]["output"] for call in calls[1:])
     patches = [call[2]["json"] for call in calls[2:4]]
     assert [len(p["output"]["annotations"]) for p in patches] == [50, 1]
     assert all(p["status"] == "in_progress" for p in patches)

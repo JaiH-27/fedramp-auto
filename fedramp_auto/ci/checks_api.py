@@ -157,13 +157,14 @@ class GitHubAppChecksClient:
 
         path = f"/repos/{repository}/check-runs"
         output: dict[str, Any] = {"title": title, "summary": summary}
+        create_payload: dict[str, Any] = {
+            "name": "FedRAMP-Auto control mapping", "head_sha": head_sha,
+            "status": "in_progress", "output": output,
+        }
         if details_url:
-            output["details_url"] = details_url
-        created = self._call(
-            "POST", path, token,
-            {"name": "FedRAMP-Auto control mapping", "head_sha": head_sha,
-             "status": "in_progress", "output": output},
-        )
+            # details_url is a top-level check-run field, not part of output.
+            create_payload["details_url"] = details_url
+        created = self._call("POST", path, token, create_payload)
         check_id = created.get("id")
         if not isinstance(check_id, int):
             raise ChecksAPIError("GitHub did not return a check-run ID")
