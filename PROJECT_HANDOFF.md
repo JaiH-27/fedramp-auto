@@ -28,6 +28,11 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 
 - #31 LICENSE + disclaimer, #34 SECURITY/CHANGELOG, #33 Checks API client, #35 release workflow, #32 App receiver (with the stderr-logging and README wording fixes).
 
+## Release — 2026-12-14
+
+- `v0.1.0` tagged on 831de45 (Jai's decision, knowing #38 is unfixed; the fix ships as 0.1.1). Release run 49344408781: build passed, PyPI publish waits for Jai's approval of the `pypi` environment. Agents never approve that step or push tags without Jai's say-so.
+- 0.1.1 candidates: #38 (Ollama timeout), #39 (CloudFormation YAML warning), #42 (ASCII CLI help, no "compliance engine" claim). Release them by bumping `version` in pyproject.toml, moving CHANGELOG entries under `[0.1.1]`, and tagging `v0.1.1`.
+
 ## In progress — 2026-12-14
 
 - Pilot dry-run on 2-3 public IaC repos (branch `docs/pilot-results`), part of #30.
