@@ -272,6 +272,16 @@ def scan(
         if parse_result.errors:
             for e in parse_result.errors:
                 err_console.print(f"[yellow]Parse warning: {e}[/yellow]")
+        skipped_yaml = (
+            len(cloudformation.find_yaml_templates(infra_dir))
+            if cloudformation in parsers else 0
+        )
+        if skipped_yaml:
+            err_console.print(
+                f"[yellow]Skipped {skipped_yaml} CloudFormation YAML template(s): YAML "
+                "templates aren't parsed yet, so coverage is partial. Convert them to "
+                "JSON to include them.[/yellow]"
+            )
 
         # 2. Map controls
         progress.update(task, description="Mapping resources to NIST 800-53 controls...")
@@ -332,6 +342,7 @@ def scan(
         "satisfied_ksi_count": len(gap_report.satisfied_ksis),
         "total_ksi_count": gap_report.total_ksis,
         "satisfied_control_ids": gap_report.satisfied_control_ids,
+        "skipped_yaml_templates": skipped_yaml,
         "resources": [
             {
                 "identifier": rm.resource.identifier,

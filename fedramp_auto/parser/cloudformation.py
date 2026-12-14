@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,13 @@ _CDK_PATH_KEY = "aws:cdk:path"
 
 # Raw-text hint that a file which failed to parse was meant to be a template
 _CFN_TEXT_MARKER = '"awstemplateformatversion"'
+
+# YAML templates are not parsed yet (issue #39), but a scan must say when it
+# skips them. Top-level keys only, so a nested "Resources:" doesn't count.
+_YAML_VERSION_KEY = re.compile(r"^AWSTemplateFormatVersion\s*:", re.MULTILINE)
+_YAML_RESOURCES_KEY = re.compile(r"^Resources\s*:", re.MULTILINE)
+_YAML_AWS_TYPE = re.compile(r"^\s+Type\s*:\s*[\"']?AWS::", re.MULTILINE)
+_YAML_SUFFIXES = (".yaml", ".yml")
 
 
 # ── Template detection ────────────────────────────────────────────────────────
@@ -200,6 +208,39 @@ def parse_directory(directory: str | Path) -> ParseResult:
         len(result.errors),
     )
     return result
+
+
+def looks_like_yaml_template(text: str) -> bool:
+    """True if YAML *text* appears to be a CloudFormation template.
+
+    Either a top-level ``AWSTemplateFormatVersion`` key, or a top-level
+    ``Resources`` key with at least one ``Type: AWS::...`` entry (templates
+    may omit the version, and other YAML files may have a ``Resources`` key).
+    """
+    if _YAML_VERSION_KEY.search(text):
+        return True
+    return bool(_YAML_RESOURCES_KEY.search(text) and _YAML_AWS_TYPE.search(text))
+
+
+def find_yaml_templates(directory: str | Path) -> list[Path]:
+    """
+    CloudFormation templates written in YAML under *directory*.
+
+    The scanner can't parse these yet, so callers report them as skipped:
+    otherwise coverage would look complete when it is not.
+    """
+    root = Path(directory).expanduser().resolve()
+    found: list[Path] = []
+    for path in sorted(root.rglob("*")):
+        if path.suffix.lower() not in _YAML_SUFFIXES or "node_modules" in path.parts:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if looks_like_yaml_template(text):
+            found.append(path)
+    return found
 
 
 def parse_file(path: str | Path) -> ParseResult:
