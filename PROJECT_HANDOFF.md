@@ -33,20 +33,14 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 - **v0.1.0 released 2026-12-14**: tag on 831de45 (Jai's decision, knowing #38 was unfixed), published to PyPI (`pip install fedramp-auto`) through trusted publishing after Jai approved the `pypi` environment, and the GitHub release includes the wheel and sdist. Agents never approve that step or push tags without Jai's say-so.
 - Merged for 0.1.1: #45 (Ollama timeout, closes #38), #44 (CloudFormation YAML skip warning, refs #39), #42 (ASCII CLI help without the "compliance engine" claim). To release: bump `version` in pyproject.toml, move CHANGELOG `[Unreleased]` to `[0.1.1] - <date>`, merge, then tag `v0.1.1` on main.
 
-## In progress — 2026-12-14
+## Still to do before #30 can close (Jai only)
 
-- Pilot dry-run on 2-3 public IaC repos (branch `docs/pilot-results`), part of #30.
-- Label review sheet merged (#37, `docs/label-review.md`); Jai fills in the review column. Only Jai's review makes the labels final.
-- GitHub App setup guide (branch `docs/github-app-setup`), refs #11.
-
-## Before tagging v0.1.0 (Jai only)
-
-- Done 2026-12-14: PyPI pending trusted publisher (`fedramp-auto`, JaiH-27/fedramp-auto, `release.yml`, environment `pypi`) and the GitHub `pypi` environment (Jai as required reviewer, `v*` tags only). Publishing pauses for Jai's approval on each release. The PyPI name is not reserved until the first publish.
-- Done 2026-12-14: private vulnerability reporting is enabled (SECURITY.md points to it).
-- Review the accuracy labels; finish the pilot items on #30.
+- Review the 9 provisional accuracy labels in `docs/label-review.md` (#37). Only Jai's review makes them final.
+- Pilot with 2-3 outside users. The maintainer dry-run is done (#40, `docs/pilot-v0.1.0.md`).
+- Release setup is done: PyPI trusted publisher, GitHub `pypi` environment (Jai approves each publish, `v*` tags only), private vulnerability reporting enabled.
 
 ## Open issues
 
-- #11 self-hosted GitHub App with Checks API annotations. Implementation merged (#33, #32); setup docs pending. Planned for v0.2.
+- #11 self-hosted GitHub App with Checks API annotations. Implementation (#33, #32) and setup guide (#41, `docs/github-app.md`) merged; shipped as experimental in 0.1.0. Supported status planned for v0.2.
 - #39 CloudFormation YAML parsing (the skip warning shipped via #44; a real parser needs CloudFormation short-form tags and line numbers).
-- #30 v0.1.0 release checklist. Do not tag/publish until Jai chooses to release and the checklist is complete.
+- #30 v0.1.0 checklist. v0.1.0 is released; the issue stays open for the label review and outside pilot. Tag future versions only when Jai says.
