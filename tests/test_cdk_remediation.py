@@ -60,7 +60,7 @@ def test_llm_prompt_keeps_terraform_for_aws_and_azure():
 
 @pytest.mark.parametrize("key", ["snippet", "terraform_snippet"])
 def test_llm_result_accepts_new_and_old_snippet_key(monkeypatch, key):
-    def fake(gap, model, base_url, cloud="aws"):
+    def fake(gap, model, base_url, cloud="aws", **kwargs):
         return {"risk_explanation": "r", "remediation_action": "a",
                 key: "new s3.Bucket(this, 'B');"}
 

@@ -790,14 +790,20 @@ Only include controls that are clearly satisfied by the resource configuration.
 Do not include any explanation outside the JSON array."""  # noqa: E501
 
 
+LLM_MAX_TOKENS = 512
+
+
 def _call_llm(prompt: str, model: str, base_url: str, timeout: int) -> list[ControlMapping]:
     """Call Mistral via Ollama and parse the JSON response."""
     try:
-        client = ollama.Client(host=base_url)
+        # The timeout bounds each HTTP call so a stalled model can't hang the scan,
+        # and num_predict caps how long the model may generate.
+        client = ollama.Client(host=base_url, timeout=timeout)
         response = client.chat(
             model=model,
             messages=[{"role": "user", "content": prompt}],
-            options={"temperature": 0.1},  # low temp for consistent JSON
+            # low temp for consistent JSON
+            options={"temperature": 0.1, "num_predict": LLM_MAX_TOKENS},
         )
         raw = response["message"]["content"].strip()
 
