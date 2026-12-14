@@ -40,7 +40,10 @@ from rich.table import Table
 
 app = typer.Typer(
     name="fedramp-auto",
-    help="Automated FedRAMP 20x compliance engine — IaC to OSCAL via local LLM.",
+    help=(
+        "Map Terraform, Azure ARM and AWS CDK/CloudFormation to NIST 800-53 controls and "
+        "FedRAMP 20x KSI evidence. Evidence and gaps only: not a compliance assessment."
+    ),
     add_completion=False,
     rich_markup_mode="rich",
 )
