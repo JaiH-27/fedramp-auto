@@ -53,3 +53,23 @@ jobs:
         env:
           FEDRAMP_CHECK_CDK: "1"
         run: poetry run pytest --no-cov tests/test_check_cdk_snippets.py
+
+  package:
+    name: Build and check the package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Poetry and twine
+        run: pipx install poetry && pipx install twine
+      - name: Build
+        run: poetry build
+      - name: Check metadata
+        run: twine check --strict dist/*
+      - name: Wheel installs and the CLI starts
+        run: |
+          python -m venv /tmp/wheel-env
+          /tmp/wheel-env/bin/pip install dist/*.whl
+          /tmp/wheel-env/bin/fedramp-auto --help
