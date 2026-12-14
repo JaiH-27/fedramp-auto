@@ -26,6 +26,7 @@ rich = "^13.7"
 pydantic = "^2.6"
 jsonschema = "^4.21"
 requests = "^2.31"
+pyjwt = {version = "^2.10", optional = true, extras = ["crypto"]}
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.1"
@@ -35,6 +36,9 @@ mypy = "^1.10"
 
 [tool.poetry.scripts]
 fedramp-auto = "fedramp_auto.cli.main:app"
+
+[tool.poetry.extras]
+github-app = ["pyjwt"]
 
 [tool.ruff]
 line-length = 100
