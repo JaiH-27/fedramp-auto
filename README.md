@@ -284,7 +284,8 @@ checked out into a temp folder, scanned locally and deleted afterwards.
    proxy or tunnel. `GET /` is a health check.
 
 Deliveries with a missing or wrong `X-Hub-Signature-256` are rejected before
-they are read, and repeat deliveries are ignored. `--llm` allows the local
+the payload is parsed (the raw body is read only to check the signature), and
+repeat deliveries are ignored. `--llm` allows the local
 Ollama fallback during scans; it is off by default.
 
 ### `fedramp-auto dashboard`
