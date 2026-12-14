@@ -95,7 +95,7 @@ def test_llm_prompt_targets_azurerm():
 def test_llm_called_with_cloud(monkeypatch):
     seen = {}
 
-    def fake(gap, model, base_url, cloud="aws"):
+    def fake(gap, model, base_url, cloud="aws", **kwargs):
         seen["cloud"] = cloud
         return {"risk_explanation": "r", "remediation_action": "a", "terraform_snippet": "t"}
 

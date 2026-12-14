@@ -6,6 +6,9 @@ from typing import Any
 
 import pytest
 
+from fedramp_auto.advisor import remediation
+from fedramp_auto.advisor.remediation import RemediationAdvisor
+from fedramp_auto.gaps.detector import detect_gaps
 from fedramp_auto.mapper import control_mapper
 from fedramp_auto.mapper.control_mapper import ControlMapper
 from fedramp_auto.parser.terraform import ParsedResource
@@ -62,3 +65,15 @@ def test_mapper_timeout_falls_back_to_static_result(monkeypatch):
     mapping = ControlMapper(timeout=1).map_resource(_unknown_resource())
     assert mapping.controls == []
 
+
+def test_remediation_passes_timeout_and_caps_generation(monkeypatch):
+    monkeypatch.setattr(remediation.ollama, "Client", _FakeClient)
+    gap = next(
+        g for g in detect_gaps([], baseline="moderate").gaps
+        if g.ksi.ksi_id not in remediation._LIBRARIES["aws"]
+    )
+    RemediationAdvisor(timeout=9).advise_gap(gap)
+
+    (client,) = _FakeClient.instances
+    assert client.kwargs["timeout"] == 9
+    assert client.chat_kwargs["options"]["num_predict"] == remediation.LLM_MAX_TOKENS

@@ -1011,16 +1011,19 @@ Provide a remediation plan in the following JSON format exactly:
 Respond ONLY with the JSON object. No explanation outside the JSON."""  # noqa: E501
 
 
+LLM_MAX_TOKENS = 1024
+
+
 def _call_llm_for_remediation(
-    gap: ControlGap, model: str, base_url: str, cloud: str = "aws"
+    gap: ControlGap, model: str, base_url: str, cloud: str = "aws", timeout: int = 120
 ) -> dict[str, str] | None:
     prompt = _build_remediation_prompt(gap, cloud)
     try:
-        client = ollama.Client(host=base_url)
+        client = ollama.Client(host=base_url, timeout=timeout)
         response = client.chat(
             model=model,
             messages=[{"role": "user", "content": prompt}],
-            options={"temperature": 0.2},
+            options={"temperature": 0.2, "num_predict": LLM_MAX_TOKENS},
         )
         raw = response["message"]["content"].strip()
         if raw.startswith("```"):
@@ -1079,12 +1082,14 @@ class RemediationAdvisor:
         base_url: str | None = None,
         llm_fallback: bool = True,
         cloud: Cloud = "aws",
+        timeout: int | None = None,
     ) -> None:
         if cloud not in SUPPORTED_CLOUDS:
             raise ValueError(f"cloud must be one of {SUPPORTED_CLOUDS}, got {cloud!r}")
         self.cloud = cloud
         self.model = model or os.getenv("OLLAMA_MODEL", "mistral")
         self.base_url = base_url or os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+        self.timeout = timeout or int(os.getenv("OLLAMA_TIMEOUT", "120"))
         self.llm_fallback = llm_fallback
 
     def advise_gap(self, gap: ControlGap) -> RemediationAdvice:
@@ -1109,7 +1114,9 @@ class RemediationAdvisor:
         # Layer 2: LLM fallback
         if self.llm_fallback:
             log.info("Querying LLM for remediation: %s", gap.ksi.ksi_id)
-            result = _call_llm_for_remediation(gap, self.model, self.base_url, self.cloud)
+            result = _call_llm_for_remediation(
+                gap, self.model, self.base_url, self.cloud, timeout=self.timeout
+            )
             if result:
                 return RemediationAdvice(
                     ksi_id=gap.ksi.ksi_id,
