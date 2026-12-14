@@ -36,8 +36,7 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 
 ## Before tagging v0.1.0 (Jai only)
 
-- On pypi.org, add a pending trusted publisher: project `fedramp-auto`, owner `JaiH-27`, repo `fedramp-auto`, workflow `release.yml`, environment `pypi`.
-- Create the `pypi` environment in repo settings (ideally with a required reviewer).
+- Done 2026-12-14: PyPI pending trusted publisher (`fedramp-auto`, JaiH-27/fedramp-auto, `release.yml`, environment `pypi`) and the GitHub `pypi` environment (Jai as required reviewer, `v*` tags only). Publishing pauses for Jai's approval on each release. The PyPI name is not reserved until the first publish.
 - Enable private vulnerability reporting (SECURITY.md points to it).
 - Review the accuracy labels; finish the pilot items on #30.
 
