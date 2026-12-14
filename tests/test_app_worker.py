@@ -63,6 +63,19 @@ def test_end_to_end_with_a_local_repository(tmp_path):
     assert not seen_dirs[0].exists()  # checkout deleted after the scan
 
 
+def test_scan_failure_keeps_scanner_stderr_out_of_the_exception(tmp_path, monkeypatch):
+    secret = "resource aws_s3_bucket private-data /home/alice/infra/main.tf"
+
+    def fake_run(*_args, **_kwargs):
+        return subprocess.CompletedProcess([], 2, stdout="", stderr=secret)
+
+    monkeypatch.setattr(app_worker.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError) as excinfo:
+        app_worker.scan_checkout(tmp_path, tmp_path / "out")
+    assert str(excinfo.value) == "scan failed (exit 2)"
+    assert "private-data" not in repr(excinfo.value)
+
+
 def test_temp_dir_is_removed_when_the_scan_fails():
     dirs = []
 

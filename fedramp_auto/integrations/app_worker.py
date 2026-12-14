@@ -75,7 +75,9 @@ def scan_checkout(repo: Path, out: Path, use_llm: bool = False) -> dict[str, Any
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     result = out / "scan_result.json"
     if not result.is_file():
-        raise RuntimeError(f"scan failed (exit {proc.returncode}): {proc.stderr[-500:]}")
+        # The worker logs this exception. Scanner stderr can echo paths and
+        # fragments of the scanned files, so only the exit code goes in it.
+        raise RuntimeError(f"scan failed (exit {proc.returncode})")
     return json.loads(result.read_text(encoding="utf-8"))
 
 
