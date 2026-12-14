@@ -43,9 +43,9 @@ class GitHubAppChecksClient:
         clock: Callable[[], float] = time.time,
         api_root: str = API_ROOT,
     ) -> None:
-        self.app_id = str(app_id)
+        self.app_id = str(app_id) if app_id is not None else None
         self.private_key = private_key
-        self.installation_id = str(installation_id)
+        self.installation_id = str(installation_id) if installation_id is not None else None
         self.request = request
         self.jwt_encoder = jwt_encoder
         self.clock = clock
@@ -103,12 +103,13 @@ class GitHubAppChecksClient:
 
     def installation_token(self) -> str:
         """Exchange an App JWT for a scoped installation access token."""
+        app_jwt = self._jwt()
         if self.installation_id is None:
             raise ChecksAPIError("installation ID is required for App authentication")
         body = self._call(
             "POST",
             f"/app/installations/{self.installation_id}/access_tokens",
-            self._jwt(),
+            app_jwt,
             {},
         )
         token = body.get("token")

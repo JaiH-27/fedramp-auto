@@ -113,6 +113,27 @@ def test_requires_app_credentials_for_token_exchange():
         client.installation_token()
 
 
+def test_token_only_client_refuses_token_exchange():
+    calls: list[Any] = []
+    client = GitHubAppChecksClient(request=lambda *a, **k: calls.append(a))
+    assert client.app_id is None
+    assert client.installation_id is None
+    with pytest.raises(ChecksAPIError):
+        client.installation_token()
+    assert calls == []
+
+
+def test_requires_installation_id_for_token_exchange():
+    calls: list[Any] = []
+    client = GitHubAppChecksClient(
+        "123", "private-key", request=lambda *a, **k: calls.append(a),
+        jwt_encoder=lambda *a, **k: "app-jwt",
+    )
+    with pytest.raises(ChecksAPIError, match="installation ID"):
+        client.installation_token()
+    assert calls == []
+
+
 def test_rejects_missing_check_run_id():
     client, _ = _client([_Response(201, {"token": "token"}), _Response(201, {})])
     with pytest.raises(ChecksAPIError, match="check-run ID"):
