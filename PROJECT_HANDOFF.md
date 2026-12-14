@@ -31,7 +31,7 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 ## In progress — 2026-12-14
 
 - Pilot dry-run on 2-3 public IaC repos (branch `docs/pilot-results`), part of #30.
-- Label review sheet for the provisional accuracy labels (branch `docs/label-review`), part of #30. Only Jai's review makes the labels final.
+- Label review sheet merged (#37, `docs/label-review.md`); Jai fills in the review column. Only Jai's review makes the labels final.
 - GitHub App setup guide (branch `docs/github-app-setup`), refs #11.
 
 ## Before tagging v0.1.0 (Jai only)
@@ -43,4 +43,5 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 ## Open issues
 
 - #11 self-hosted GitHub App with Checks API annotations. Implementation merged (#33, #32); setup docs pending. Planned for v0.2.
+- #38 LLM fallback ignores `OLLAMA_TIMEOUT`, so a default scan (LLM on) can hang. Found in the pilot; blocks v0.1.0.
 - #30 v0.1.0 release checklist. Do not tag/publish until Jai chooses to release and the checklist is complete.
