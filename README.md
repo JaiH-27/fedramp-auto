@@ -258,6 +258,9 @@ webhook is reported as a warning and never changes `scan`'s exit code
 
 ### `fedramp-auto serve-app`: self-hosted GitHub App
 
+> **Experimental**, not part of the supported v0.1.0 workflow. Full setup,
+> tunnelling and data-flow details: [docs/github-app.md](docs/github-app.md).
+
 One install covers every repository in an organisation, and reviewers see
 **notice** annotations on the resources a pull request changed ("maps to
 AU-9, SC-28"). The check run's conclusion is always *neutral*: it reports
