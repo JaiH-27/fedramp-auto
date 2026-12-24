@@ -154,6 +154,16 @@ def test_unversioned_template_with_only_custom_resources_is_parsed(tmp_path):
     assert result.resources[0].attributes["ServiceToken"] == {"Fn::GetAtt": ["SeedFn", "Arn"]}
 
 
+NON_SCALAR_KEY = "Resources:\n  R:\n    Type: AWS::S3::Bucket\n    ? [a, b]\n    : x\n"
+
+
+def test_templates_with_non_scalar_keys_fail_to_load():
+    # CloudFormation allows only string keys; such a file is reported as skipped
+    with pytest.raises(yaml.YAMLError):
+        cfn_yaml.load(NON_SCALAR_KEY)
+
+
 def test_non_scalar_keys_still_count_towards_the_end_line():
-    _, pos = cfn_yaml.load("Resources:\n  R:\n    Type: AWS::S3::Bucket\n    ? [a, b]\n    : x\n")
+    node = yaml.compose(NON_SCALAR_KEY, Loader=yaml.SafeLoader)
+    pos = cfn_yaml._position(node, 1, NON_SCALAR_KEY.splitlines())
     assert pos.member("Resources").member("R").end_line == 5
