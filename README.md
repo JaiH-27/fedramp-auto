@@ -420,8 +420,17 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 - The parser strips string values matching secret patterns before any processing.
 - Mistral 7B runs locally via Ollama — no data sent to any cloud API.
 - Only sanitized resource *type* and *attribute name* data is passed to the model.
-- Nothing is sent anywhere unless you opt in with `--webhook`; the webhook carries
-  findings (KSIs, controls, coverage, fixes), never resource names, paths or code.
+- `scan` sends nothing anywhere. Three features send data only when you set them up:
+  - `--webhook` sends findings (KSIs, controls, coverage, fixes) to your
+    endpoint, never resource names, paths or code.
+  - The GitHub Action posts its PR comment to the GitHub API.
+  - The self-hosted GitHub App (`serve-app`, experimental) runs on your machine.
+    It fetches the pull request diff and head commit from GitHub, scans the
+    checkout locally and deletes it. Only the check run goes back to GitHub: a
+    summary (KSI coverage and the IDs of KSIs with gaps) and notice annotations
+    with file paths, line ranges, resource names, control IDs and rationales. No
+    source code or snippets are uploaded. Annotations are visible to anyone who
+    can see the pull request. See [docs/github-app.md](docs/github-app.md#4-what-is-sent-where).
 
 ---
 
