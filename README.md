@@ -421,8 +421,19 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 - Mistral 7B runs locally via Ollama — no data sent to any cloud API.
 - Only sanitized resource *type* and *attribute name* data is passed to the model.
 - `scan` sends nothing anywhere. Three features send data only when you set them up:
-  - `--webhook` sends findings (KSIs, controls, coverage, fixes) to your
-    endpoint, never resource names, paths or code.
+  - `--webhook` sends a JSON payload to your endpoint (signed if you set a
+    secret). It holds the event name and schema version, the scan's generation
+    time, the target (the scanned directory's name only), the baseline, the
+    snippet cloud, and coverage (percentage, previous percentage, delta,
+    satisfied and total KSIs). It also holds gap counts and the new, resolved
+    and open gaps. Each gap has its KSI ID, title, severity and missing
+    controls. New and open gaps also carry their remediation: risk
+    explanation, fix action, fix
+    snippet, snippet language, cloud and source (`static`, `llm` or
+    `generic`). In GitHub Actions it adds the repository, ref, commit SHA and
+    run URL. It never holds resource names, source file paths or your
+    infrastructure code. Fix snippets are FedRAMP-Auto's templates, or text
+    from the local model with `--llm`, not copies of your code.
   - The GitHub Action posts its PR comment to the GitHub API.
   - The self-hosted GitHub App (`serve-app`, experimental) runs on your machine.
     It fetches the pull request diff and head commit from GitHub, scans the
