@@ -1,4 +1,4 @@
-"""CloudFormation YAML templates aren't parsed yet, but scans must say so (#39)."""
+"""Scans include CloudFormation YAML templates and report the ones they skip (#39)."""
 
 import json
 import sys
@@ -71,14 +71,31 @@ def test_finds_templates_but_skips_node_modules_and_other_yaml(tmp_path):
     assert sorted(p.name for p in found) == ["bucket.yaml", "queue.YML"]
 
 
-def test_scan_warns_and_records_the_skipped_count(tmp_path):
+def test_scan_parses_yaml_templates(tmp_path):
     infra = _tree(tmp_path / "infra")
     result = CliRunner().invoke(app, ["scan", str(infra), "--no-llm", "-o", str(tmp_path / "out")])
     assert result.exit_code in (0, 2), result.output
-    assert "Skipped 2 CloudFormation YAML template(s)" in result.output
-    assert "coverage is partial" in result.output
+    assert "Skipped" not in result.output
     data = json.loads((tmp_path / "out" / "scan_result.json").read_text())
-    assert data["skipped_yaml_templates"] == 2
+    assert data["skipped_yaml_templates"] == 0
+    found = {Path(r["source_file"]).name: r for r in data["resources"]}
+    assert set(found) == {"bucket.yaml", "queue.YML"}
+    assert found["bucket.yaml"]["source_line"] == 4
+
+
+def test_scan_warns_about_yaml_templates_it_cannot_parse(tmp_path):
+    infra = _tree(tmp_path / "infra")
+    (infra / "stacks" / "broken.yaml").write_text(
+        "AWSTemplateFormatVersion: '2010-09-09'\nResources:\n  B:\n    Type: [oops\n",
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["scan", str(infra), "--no-llm", "-o", str(tmp_path / "out")])
+    assert result.exit_code in (0, 2), result.output
+    output = " ".join(result.output.split())  # Rich wraps long lines
+    assert "Skipped 1 CloudFormation YAML template(s)" in output
+    assert "coverage is partial" in output
+    data = json.loads((tmp_path / "out" / "scan_result.json").read_text())
+    assert data["skipped_yaml_templates"] == 1
 
 
 def test_terraform_only_scan_does_not_look_for_yaml(tmp_path):

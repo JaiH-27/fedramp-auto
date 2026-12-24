@@ -265,6 +265,7 @@ def scan(
             partial = parser.parse_directory(infra_dir)
             parse_result.resources.extend(partial.resources)
             parse_result.errors.extend(partial.errors)
+            parse_result.skipped_files.extend(partial.skipped_files)
         progress.update(
             task, description=f"[green]Parsed {len(parse_result.resources)} resource(s)[/green]"
         )
@@ -272,15 +273,12 @@ def scan(
         if parse_result.errors:
             for e in parse_result.errors:
                 err_console.print(f"[yellow]Parse warning: {e}[/yellow]")
-        skipped_yaml = (
-            len(cloudformation.find_yaml_templates(infra_dir))
-            if cloudformation in parsers else 0
-        )
+        skipped_yaml = len(parse_result.skipped_files)
         if skipped_yaml:
             err_console.print(
-                f"[yellow]Skipped {skipped_yaml} CloudFormation YAML template(s): YAML "
-                "templates aren't parsed yet, so coverage is partial. Convert them to "
-                "JSON to include them.[/yellow]"
+                f"[yellow]Skipped {skipped_yaml} CloudFormation YAML template(s) that "
+                "could not be parsed, so coverage is partial. See the parse warnings "
+                "above.[/yellow]"
             )
 
         # 2. Map controls
