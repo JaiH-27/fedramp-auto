@@ -423,18 +423,26 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 - Only sanitized resource *type* and *attribute name* data is passed to the model.
 - `scan` sends nothing anywhere. Three features send data only when you set them up:
   - `--webhook` sends a JSON payload to your endpoint (signed if you set a
-    secret). It holds the event name and schema version, the scan's generation
-    time, the target (the scanned directory's name only), the baseline, the
-    snippet cloud, and coverage (percentage, previous percentage, delta,
-    satisfied and total KSIs). It also holds gap counts and the new, resolved
-    and open gaps. Each gap has its KSI ID, title, severity and missing
-    controls. New and open gaps also carry their remediation: risk
-    explanation, fix action, fix
-    snippet, snippet language, cloud and source (`static`, `llm` or
-    `generic`). In GitHub Actions it adds the repository, ref, commit SHA and
-    run URL. It never holds resource names, source file paths or your
-    infrastructure code. Fix snippets are FedRAMP-Auto's templates, or text
-    from the local model with `--llm`, not copies of your code.
+    secret). Its fields are:
+    - `event`, `schema_version`, `generated_at`, `target` (the scanned
+      directory's name only), `baseline` and `cloud`;
+    - `coverage`: `pct`, `previous_pct`, `delta`, `satisfied_ksis`,
+      `total_ksis`;
+    - `summary`: `open_gaps`, `critical_gaps`, `new_gaps`,
+      `new_critical_gaps`, `resolved_gaps`, `has_previous`;
+    - `new_gaps`, `resolved_gaps` and `open_gaps`: lists of gaps, each with
+      `ksi_id`, `title`, `severity` and `missing_controls`. Gaps in `new_gaps`
+      and `open_gaps` also have `remediation`, which is `null` when the scan
+      has no remediation for that KSI, and otherwise holds
+      `risk_explanation`, `remediation_action`, `terraform_snippet`,
+      `snippet_language`, `cloud` and `source` (`static`, `llm` or
+      `generic`);
+    - `ci`, only when `GITHUB_REPOSITORY` is set (as in GitHub Actions):
+      `repository`, `ref`, `sha` and `url` (the workflow run URL).
+
+    It never holds resource names, source file paths or your infrastructure
+    code. Fix snippets are FedRAMP-Auto's templates, or text from the local
+    model with `--llm`, not copies of your code.
   - The GitHub Action posts its PR comment to the GitHub API. By default
     (`upload-artifact: "true"`) it also uploads `scan_result.json`, `report.md`,
     `ssp.json` and `comment.md` as a workflow artifact. Those files hold more
