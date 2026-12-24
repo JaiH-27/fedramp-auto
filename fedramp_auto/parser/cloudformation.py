@@ -63,7 +63,7 @@ _CFN_TEXT_MARKER = '"awstemplateformatversion"'
 # template. Top-level keys only, so a nested "Resources:" doesn't count.
 _YAML_VERSION_KEY = re.compile(r"^AWSTemplateFormatVersion\s*:", re.MULTILINE)
 _YAML_RESOURCES_KEY = re.compile(r"^Resources\s*:", re.MULTILINE)
-_YAML_AWS_TYPE = re.compile(r"^\s+Type\s*:\s*[\"']?AWS::", re.MULTILINE)
+_YAML_AWS_TYPE = re.compile(r"^\s+Type\s*:\s*[\"']?(?:AWS|Custom)::", re.MULTILINE)
 _YAML_SUFFIXES = (".yaml", ".yml")
 
 
@@ -250,7 +250,8 @@ def looks_like_yaml_template(text: str) -> bool:
     """True if YAML *text* appears to be a CloudFormation template.
 
     Either a top-level ``AWSTemplateFormatVersion`` key, or a top-level
-    ``Resources`` key with at least one ``Type: AWS::...`` entry (templates
+    ``Resources`` key with at least one ``Type: AWS::...`` or
+    ``Type: Custom::...`` entry (templates
     may omit the version, and other YAML files may have a ``Resources`` key).
     """
     if _YAML_VERSION_KEY.search(text):

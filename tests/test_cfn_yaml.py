@@ -141,3 +141,14 @@ def test_yaml_that_only_mentions_resources_is_ignored(tmp_path):
     (tmp_path / "k8s.yaml").write_text("Resources:\n  limits:\n    Type: cpu\n", encoding="utf-8")
     result = cloudformation.parse_directory(tmp_path)
     assert result.resources == [] and result.errors == [] and result.skipped_files == []
+
+
+def test_unversioned_template_with_only_custom_resources_is_parsed(tmp_path):
+    (tmp_path / "custom.yaml").write_text(
+        "Resources:\n  Seeder:\n    Type: Custom::DbSeeder\n"
+        "    Properties:\n      ServiceToken: !GetAtt SeedFn.Arn\n",
+        encoding="utf-8",
+    )
+    result = cloudformation.parse_directory(tmp_path)
+    assert [r.resource_type for r in result.resources] == ["Custom::DbSeeder"]
+    assert result.resources[0].attributes["ServiceToken"] == {"Fn::GetAtt": ["SeedFn", "Arn"]}
