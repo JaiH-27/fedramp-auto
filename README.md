@@ -372,14 +372,15 @@ jobs:
 | `fail-on` | `new-critical` | `new-critical` \| `any-critical` \| `never` |
 | `comment` | `true` | Post / update the PR comment |
 | `comment-id` | the path | Keeps several comments apart (e.g. one job per stack) |
-| `upload-artifact` | `true` | Upload `scan_result.json`, `report.md`, `ssp.json` |
+| `upload-artifact` | `true` | Upload `scan_result.json`, `report.md`, `ssp.json` and `comment.md` |
 
 Outputs: `coverage`, `coverage-delta`, `new-gaps`, `new-critical-gaps`,
 `resolved-gaps`, `failed`. The comment is also written to the job summary.
 
 **Privacy:** the action runs on your own runner with static rules only
-(`--no-llm`). Infrastructure code isn't sent anywhere; the only network call
-is the PR comment to the GitHub API. Pull requests from forks get a read-only
+(`--no-llm`). Infrastructure code isn't sent anywhere. It calls the GitHub API
+to post the PR comment and, unless `upload-artifact` is `"false"`, to upload
+the scan results as a workflow artifact (see the privacy model below). Pull requests from forks get a read-only
 token, so the comment is skipped with a warning, and the job summary still has
 the report.
 
@@ -434,7 +435,14 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
     run URL. It never holds resource names, source file paths or your
     infrastructure code. Fix snippets are FedRAMP-Auto's templates, or text
     from the local model with `--llm`, not copies of your code.
-  - The GitHub Action posts its PR comment to the GitHub API.
+  - The GitHub Action posts its PR comment to the GitHub API. By default
+    (`upload-artifact: "true"`) it also uploads `scan_result.json`, `report.md`,
+    `ssp.json` and `comment.md` as a workflow artifact. Those files hold more
+    than the comment: `scan_result.json` lists every resource with its file
+    path, line range, mapped controls and rationales, and `ssp.json` names the
+    resource behind each control. Anyone who can download the repository's
+    workflow artifacts can read them. Set `upload-artifact: "false"` to skip
+    the upload.
   - The self-hosted GitHub App (`serve-app`, experimental) runs on your machine.
     It fetches the pull request diff and head commit from GitHub, scans the
     checkout locally and deletes it. Only the check run goes back to GitHub: a

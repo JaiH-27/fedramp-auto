@@ -32,7 +32,7 @@ inputs:
       Defaults to the scanned path.
     default: ""
   upload-artifact:
-    description: Upload scan_result.json, report.md and ssp.json as a workflow artifact.
+    description: Upload scan_result.json, report.md, ssp.json and comment.md as a workflow artifact.
     default: "true"
   python-version:
     description: Python used to run FedRAMP-Auto.
