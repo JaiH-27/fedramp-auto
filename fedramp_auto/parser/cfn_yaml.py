@@ -77,21 +77,25 @@ def _content_end(lines: list[str], end: int, start: int) -> int:
 def _position(node: Node, line: int, lines: list[str]) -> JsonPos:
     """Build the position of *node*, whose reported line is *line*."""
     pos = JsonPos(line)
+    children: list[JsonPos] = []
     if isinstance(node, MappingNode):
         for key_node, value_node in node.value:
+            child = _position(value_node, key_node.start_mark.line + 1, lines)
+            children.append(child)
+            # Only scalar keys can be looked up; CloudFormation allows no others,
+            # but any key still counts towards where this mapping ends.
             if isinstance(key_node, ScalarNode):
-                pos.members[str(key_node.value)] = _position(
-                    value_node, key_node.start_mark.line + 1, lines
-                )
+                pos.members[str(key_node.value)] = child
     elif isinstance(node, SequenceNode):
-        pos.items = [_position(item, item.start_mark.line + 1, lines) for item in node.value]
+        pos.items = children = [
+            _position(item, item.start_mark.line + 1, lines) for item in node.value
+        ]
 
     if isinstance(node, ScalarNode) or node.flow_style:
         end = _last_line(node.end_mark)
     else:
         # A block collection's end mark is where the next token starts, which
         # can be several lines on; its last child's end is accurate.
-        children = list(pos.members.values()) or pos.items
         end = max((c.end_line for c in children), default=_last_line(node.end_mark))
     pos.end_line = max(line, _content_end(lines, end, line))
     return pos

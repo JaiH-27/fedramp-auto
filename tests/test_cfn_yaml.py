@@ -152,3 +152,8 @@ def test_unversioned_template_with_only_custom_resources_is_parsed(tmp_path):
     result = cloudformation.parse_directory(tmp_path)
     assert [r.resource_type for r in result.resources] == ["Custom::DbSeeder"]
     assert result.resources[0].attributes["ServiceToken"] == {"Fn::GetAtt": ["SeedFn", "Arn"]}
+
+
+def test_non_scalar_keys_still_count_towards_the_end_line():
+    _, pos = cfn_yaml.load("Resources:\n  R:\n    Type: AWS::S3::Bucket\n    ? [a, b]\n    : x\n")
+    assert pos.member("Resources").member("R").end_line == 5
