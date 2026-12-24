@@ -36,7 +36,7 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 ## Release — 2026-12-14
 
 - **v0.1.0 released 2026-12-14**: tag on 831de45 (Jai's decision, knowing #38 was unfixed), published to PyPI (`pip install fedramp-auto`) through trusted publishing after Jai approved the `pypi` environment, and the GitHub release includes the wheel and sdist. Agents never approve that step or push tags without Jai's say-so.
-- 0.1.1 (#45 Ollama timeout, #44 YAML skip warning, #42 ASCII help) is tagged `v0.1.1` on 50104ce and merged as #46. Its release run (49346484220) has waited since 2026-12-14 for Jai to approve the `pypi` environment, so PyPI still has only 0.1.0. Only Jai approves it.
+- **v0.1.1 released 2026-12-24** (#45 Ollama timeout, #44 YAML skip warning, #42 ASCII help): tag on 50104ce, merged as #46. Release run 49346484220 published it to PyPI and created the GitHub release after Jai approved the `pypi` environment.
 - Unreleased on main since 0.1.1: #48, CloudFormation YAML parsing (closes #39), and #47, a README privacy model listing exactly what the webhook, the Action (PR comment and default artifact upload) and the App send (closes #11). Release steps for the next version: bump `version` in pyproject.toml, move CHANGELOG `[Unreleased]` to `[X.Y.Z] - <date>`, merge, then tag on main, only when Jai says.
 
 ## How Claude and Codex call each other (since 2026-12-24)
