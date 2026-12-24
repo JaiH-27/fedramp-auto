@@ -24,6 +24,11 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 - FedRAMP-Auto is free, open source under MIT, and maintained on a volunteer, best-effort basis without an SLA.
 - No n8n or hosted automation service; operators may use their own reverse proxy/tunnel for the self-hosted receiver.
 
+## Closed 2026-12-24
+
+- #11 (GitHub App with Checks annotations): all four done-when items were checked on main, with an offline smoke test of the receiver using signed and unsigned webhooks. The README privacy model was the last one (#47). The App is still experimental; supported status is planned for v0.2, and nobody has tested a live install with real App credentials.
+- #39 (CloudFormation YAML): #48 parses YAML templates with short-form tags and line positions, using PyYAML's safe loader.
+
 ## Merged 2026-12-14
 
 - #31 LICENSE + disclaimer, #34 SECURITY/CHANGELOG, #33 Checks API client, #35 release workflow, #32 App receiver (with the stderr-logging and README wording fixes).
@@ -31,7 +36,13 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 ## Release — 2026-12-14
 
 - **v0.1.0 released 2026-12-14**: tag on 831de45 (Jai's decision, knowing #38 was unfixed), published to PyPI (`pip install fedramp-auto`) through trusted publishing after Jai approved the `pypi` environment, and the GitHub release includes the wheel and sdist. Agents never approve that step or push tags without Jai's say-so.
-- Merged for 0.1.1: #45 (Ollama timeout, closes #38), #44 (CloudFormation YAML skip warning, refs #39), #42 (ASCII CLI help without the "compliance engine" claim). To release: bump `version` in pyproject.toml, move CHANGELOG `[Unreleased]` to `[0.1.1] - <date>`, merge, then tag `v0.1.1` on main.
+- 0.1.1 (#45 Ollama timeout, #44 YAML skip warning, #42 ASCII help) is tagged `v0.1.1` on 50104ce and merged as #46. Its release run (49346484220) has waited since 2026-12-14 for Jai to approve the `pypi` environment, so PyPI still has only 0.1.0. Only Jai approves it.
+- Unreleased on main since 0.1.1: #48, CloudFormation YAML parsing (closes #39), and #47, a README privacy model listing exactly what the webhook, the Action (PR comment and default artifact upload) and the App send (closes #11). Release steps for the next version: bump `version` in pyproject.toml, move CHANGELOG `[Unreleased]` to `[X.Y.Z] - <date>`, merge, then tag on main, only when Jai says.
+
+## How Claude and Codex call each other (since 2026-12-24)
+
+- Codex CLI is installed globally (`npm i -g @openai/codex`) and shares `~/.codex` with the desktop app. Claude runs `codex exec -s read-only -C <worktree> -o <file> "<prompt>" < /dev/null` (a user skill at `~/.claude/skills/codex`). Codex runs `claude -p` (a user skill at `~/.codex/skills/claude`).
+- Reviews run read-only in the author's worktree against `git diff origin/main...HEAD`. The author posts the verdict and how each finding was handled as a PR comment. Use a fresh `codex exec` per review; `resume --last` can pick up a different parallel session.
 
 ## Still to do before #30 can close (Jai only)
 
@@ -41,6 +52,4 @@ Shared notes for Codex and Claude. Read this before project work and keep the ac
 
 ## Open issues
 
-- #11 self-hosted GitHub App with Checks API annotations. Implementation (#33, #32) and setup guide (#41, `docs/github-app.md`) merged; shipped as experimental in 0.1.0. Supported status planned for v0.2.
-- #39 CloudFormation YAML parsing (the skip warning shipped via #44; a real parser needs CloudFormation short-form tags and line numbers).
 - #30 v0.1.0 checklist. v0.1.0 is released; the issue stays open for the label review and outside pilot. Tag future versions only when Jai says.
