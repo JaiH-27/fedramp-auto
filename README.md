@@ -374,14 +374,15 @@ jobs:
 | `fail-on` | `new-critical` | `new-critical` \| `any-critical` \| `never` |
 | `comment` | `true` | Post / update the PR comment |
 | `comment-id` | the path | Keeps several comments apart (e.g. one job per stack) |
-| `upload-artifact` | `true` | Upload `scan_result.json`, `report.md`, `ssp.json` |
+| `upload-artifact` | `true` | Upload `scan_result.json`, `report.md`, `ssp.json` and `comment.md` |
 
 Outputs: `coverage`, `coverage-delta`, `new-gaps`, `new-critical-gaps`,
 `resolved-gaps`, `failed`. The comment is also written to the job summary.
 
 **Privacy:** the action runs on your own runner with static rules only
-(`--no-llm`). Infrastructure code isn't sent anywhere; the only network call
-is the PR comment to the GitHub API. Pull requests from forks get a read-only
+(`--no-llm`). Infrastructure code isn't sent anywhere. It calls the GitHub API
+to post the PR comment and, unless `upload-artifact` is `"false"`, to upload
+the scan results as a workflow artifact (see the privacy model below). Pull requests from forks get a read-only
 token, so the comment is skipped with a warning, and the job summary still has
 the report.
 
@@ -422,8 +423,46 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 - The parser strips string values matching secret patterns before any processing.
 - Mistral 7B runs locally via Ollama — no data sent to any cloud API.
 - Only sanitized resource *type* and *attribute name* data is passed to the model.
-- Nothing is sent anywhere unless you opt in with `--webhook`; the webhook carries
-  findings (KSIs, controls, coverage, fixes), never resource names, paths or code.
+- `scan` sends nothing anywhere. Three features send data only when you set them up:
+  - `--webhook` sends a JSON payload to your endpoint (signed if you set a
+    secret). Its fields are:
+    - `event`, `schema_version`, `generated_at`, `target` (the scanned
+      directory's name only), `baseline` and `cloud`;
+    - `coverage`: `pct`, `previous_pct`, `delta`, `satisfied_ksis`,
+      `total_ksis`;
+    - `summary`: `open_gaps`, `critical_gaps`, `new_gaps`,
+      `new_critical_gaps`, `resolved_gaps`, `has_previous`;
+    - `new_gaps`, `resolved_gaps` and `open_gaps`: lists of gaps, each with
+      `ksi_id`, `title`, `severity` and `missing_controls`. Gaps in `new_gaps`
+      and `open_gaps` also have `remediation`, which is `null` when the scan
+      has no remediation for that KSI, and otherwise holds
+      `risk_explanation`, `remediation_action`, `terraform_snippet`,
+      `snippet_language`, `cloud` and `source` (`static`, `llm` or
+      `generic`);
+    - `ci`, only when `GITHUB_REPOSITORY` is set (as in GitHub Actions):
+      `repository`, `ref`, `sha` and `url` (the workflow run URL).
+
+    It never holds resource names, source file paths or your infrastructure
+    code. Fix snippets are FedRAMP-Auto's templates, or text from the local
+    model with `--llm`, not copies of your code.
+  - The GitHub Action posts its PR comment to the GitHub API. By default
+    (`upload-artifact: "true"`) it also uploads `scan_result.json`, `report.md`,
+    `ssp.json` and `comment.md` as a workflow artifact. Those files hold more
+    than the comment: `scan_result.json` lists every resource with its file
+    path, line range, mapped controls and rationales, and `ssp.json` names the
+    resource behind each control. Anyone who can download the repository's
+    workflow artifacts can read them. Set `upload-artifact: "false"` to skip
+    the upload.
+  - The self-hosted GitHub App (`serve-app`, experimental) runs on your machine.
+    For each pull request it makes authenticated read requests to GitHub with
+    an installation token: it reads the pull request diff through the API and
+    fetches the head commit with git. It scans that checkout locally and
+    deletes it afterwards. The only thing it publishes back to GitHub is a
+    check run: its metadata (name, head commit, neutral conclusion, a link to
+    the pull request), a summary (KSI coverage and the IDs of KSIs with gaps)
+    and notice annotations with file paths, line ranges, resource names,
+    control IDs and rationales. No source code or snippets are uploaded. Annotations are visible to anyone who
+    can see the pull request. See [docs/github-app.md](docs/github-app.md#4-what-is-sent-where).
 
 ---
 
@@ -438,7 +477,7 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 - [x] AWS CDK support (via `cdk synth` → CloudFormation)
 - [x] AWS CDK remediation snippets
 - [x] GitHub Action for automated PR comments
-- [ ] GitHub App (org-wide install, Checks API annotations)
+- [ ] GitHub App (org-wide install, Checks API annotations): experimental `serve-app` since 0.1.0; supported status planned for v0.2
 - [x] Web dashboard
 - [x] Signed scan-summary webhooks
 
