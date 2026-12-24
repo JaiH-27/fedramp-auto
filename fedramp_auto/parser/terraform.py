@@ -91,6 +91,8 @@ class ParseResult:
 
     resources: list[ParsedResource] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    # Files that looked like templates but could not be parsed
+    skipped_files: list[str] = field(default_factory=list)
 
     @property
     def resource_types(self) -> list[str]:

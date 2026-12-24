@@ -38,6 +38,7 @@ pydantic = "^2.6"
 jsonschema = "^4.21"
 requests = "^2.31"
 pyjwt = {version = "^2.10", optional = true, extras = ["crypto"]}
+pyyaml = "^6.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.1"

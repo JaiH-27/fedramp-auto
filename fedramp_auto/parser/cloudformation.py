@@ -1,9 +1,9 @@
 """
 fedramp_auto.parser.cloudformation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Parses AWS CloudFormation JSON templates — including the synthesized output
-of AWS CDK apps (``cdk.out/*.template.json``) — into the same sanitized
-ParsedResource representation used for Terraform and ARM.
+Parses AWS CloudFormation templates, JSON or YAML — including the
+synthesized output of AWS CDK apps (``cdk.out/*.template.json``) — into the
+same sanitized ParsedResource representation used for Terraform and ARM.
 
 Scanning a CDK app
 ------------------
@@ -12,7 +12,13 @@ CDK code (TypeScript, Python, Java, Go, C#) is not analysed directly.  Run
 resource in ``cdk.out``, which is exactly what gets deployed.
 
 Key design decisions:
-  - Only JSON documents with a ``Resources`` map of ``AWS::*`` / ``Custom::*``
+  - YAML templates (``*.yaml`` / ``*.yml``) are loaded by
+    :mod:`fedramp_auto.parser.cfn_yaml`, which expands short-form tags
+    (``!Ref``, ``!Sub``, ...) to their long form, so both formats are
+    handled the same from then on.  A YAML file is only read when its text
+    looks like a template (``looks_like_yaml_template``); one that then fails
+    to load is reported as an error and listed in ``skipped_files``.
+  - Only documents with a ``Resources`` map of ``AWS::*`` / ``Custom::*``
     types are parsed.  CDK's manifest.json, tree.json, *.assets.json and any
     other JSON are skipped silently.
   - ``AWS::CDK::Metadata`` resources are bookkeeping and are dropped.
@@ -39,6 +45,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+import yaml
+
+from fedramp_auto.parser import cfn_yaml
 from fedramp_auto.parser.json_lines import JsonPos, locate
 from fedramp_auto.parser.terraform import ParsedResource, ParseResult, _sanitize_attributes
 
@@ -50,11 +59,11 @@ _CDK_PATH_KEY = "aws:cdk:path"
 # Raw-text hint that a file which failed to parse was meant to be a template
 _CFN_TEXT_MARKER = '"awstemplateformatversion"'
 
-# YAML templates are not parsed yet (issue #39), but a scan must say when it
-# skips them. Top-level keys only, so a nested "Resources:" doesn't count.
+# Cheap text checks that decide whether a YAML file is worth loading as a
+# template. Top-level keys only, so a nested "Resources:" doesn't count.
 _YAML_VERSION_KEY = re.compile(r"^AWSTemplateFormatVersion\s*:", re.MULTILINE)
 _YAML_RESOURCES_KEY = re.compile(r"^Resources\s*:", re.MULTILINE)
-_YAML_AWS_TYPE = re.compile(r"^\s+Type\s*:\s*[\"']?AWS::", re.MULTILINE)
+_YAML_AWS_TYPE = re.compile(r"^\s+Type\s*:\s*[\"']?(?:AWS|Custom)::", re.MULTILINE)
 _YAML_SUFFIXES = (".yaml", ".yml")
 
 
@@ -65,7 +74,7 @@ def _is_cfn_type(rtype: Any) -> bool:
 
 
 def is_cloudformation_template(doc: Any) -> bool:
-    """Return True if a loaded JSON document is a CloudFormation template."""
+    """Return True if a loaded JSON or YAML document is a CloudFormation template."""
     if not isinstance(doc, dict):
         return False
     resources = doc.get("Resources")
@@ -155,11 +164,14 @@ def _collect(
 
 
 def _parse_template(path: Path) -> tuple[list[ParsedResource], list[str], bool]:
-    """Parse a single JSON file.  Returns (resources, errors, was_cfn_template)."""
+    """Parse a single template file.  Returns (resources, errors, was_cfn_template)."""
     try:
         text = path.read_text(encoding="utf-8-sig")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         return [], [f"{path}: {exc}"], False
+
+    if path.suffix.lower() in _YAML_SUFFIXES:
+        return _parse_yaml_text(path, text)
 
     try:
         doc = json.loads(text)
@@ -177,28 +189,52 @@ def _parse_template(path: Path) -> tuple[list[ParsedResource], list[str], bool]:
     return resources, [], True
 
 
+def _parse_yaml_text(path: Path, text: str) -> tuple[list[ParsedResource], list[str], bool]:
+    if not looks_like_yaml_template(text):
+        return [], [], False
+    try:
+        doc, pos = cfn_yaml.load(text)
+    except (yaml.YAMLError, RecursionError) as exc:
+        return [], [f"{path}: YAML template could not be parsed: {exc}"], False
+    if not is_cloudformation_template(doc):
+        return [], [], False
+
+    resources = _collect(doc, str(path), pos)
+    log.debug("Parsed %d CloudFormation resource(s) from %s", len(resources), path)
+    return resources, [], True
+
+
 # ── Public API ────────────────────────────────────────────────────────────────
 
 def parse_directory(directory: str | Path) -> ParseResult:
     """
-    Recursively parse all CloudFormation / CDK-synthesized templates (*.json)
-    under *directory*.
+    Recursively parse all CloudFormation templates (JSON or YAML) and
+    CDK-synthesized templates (*.json) under *directory*.
 
     Point it at a CDK project root or directly at its ``cdk.out`` folder.
-    JSON files that are not CloudFormation templates are skipped silently.
+    JSON and YAML files that are not CloudFormation templates are skipped
+    silently.  YAML templates that fail to load are listed in
+    ``skipped_files`` as well as ``errors``.
     """
     root = Path(directory).expanduser().resolve()
     if not root.exists():
         raise FileNotFoundError(f"Directory not found: {root}")
 
     result = ParseResult()
-    json_files = sorted(p for p in root.rglob("*.json") if "node_modules" not in p.parts)
+    files = sorted(
+        p for p in root.rglob("*")
+        if p.suffix.lower() in (".json", *_YAML_SUFFIXES)
+        and "node_modules" not in p.parts
+        and p.is_file()
+    )
 
     templates = 0
-    for path in json_files:
+    for path in files:
         resources, errors, was_template = _parse_template(path)
         result.resources.extend(resources)
         result.errors.extend(errors)
+        if errors and path.suffix.lower() in _YAML_SUFFIXES:
+            result.skipped_files.append(str(path))
         templates += was_template
 
     log.info(
@@ -214,7 +250,8 @@ def looks_like_yaml_template(text: str) -> bool:
     """True if YAML *text* appears to be a CloudFormation template.
 
     Either a top-level ``AWSTemplateFormatVersion`` key, or a top-level
-    ``Resources`` key with at least one ``Type: AWS::...`` entry (templates
+    ``Resources`` key with at least one ``Type: AWS::...`` or
+    ``Type: Custom::...`` entry (templates
     may omit the version, and other YAML files may have a ``Resources`` key).
     """
     if _YAML_VERSION_KEY.search(text):
@@ -224,10 +261,9 @@ def looks_like_yaml_template(text: str) -> bool:
 
 def find_yaml_templates(directory: str | Path) -> list[Path]:
     """
-    CloudFormation templates written in YAML under *directory*.
+    Files under *directory* that look like CloudFormation YAML templates.
 
-    The scanner can't parse these yet, so callers report them as skipped:
-    otherwise coverage would look complete when it is not.
+    A text check only; ``parse_directory`` decides whether each one loads.
     """
     root = Path(directory).expanduser().resolve()
     found: list[Path] = []

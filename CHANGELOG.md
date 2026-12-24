@@ -4,6 +4,14 @@ Notable changes to FedRAMP-Auto are recorded here. The first release, 0.1.0, is 
 
 ## [Unreleased]
 
+### Added
+
+- CloudFormation YAML templates (`*.yaml`, `*.yml`) are parsed, including short-form intrinsics such as `!Ref`, `!Sub` and `!GetAtt`, with source lines for annotations (#39). PyYAML is now a direct dependency; only its safe loader is used.
+
+### Changed
+
+- `skipped_yaml_templates` in `scan_result.json` now counts only YAML templates that failed to parse, rather than every YAML template (#39).
+
 ## [0.1.1] - 2026-12-14
 
 0.1.0 can hang indefinitely on a scan with the LLM fallback on (the default); upgrade, or use `--no-llm` with 0.1.0.
