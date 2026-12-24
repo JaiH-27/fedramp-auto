@@ -445,7 +445,7 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
 - [x] AWS CDK support (via `cdk synth` → CloudFormation)
 - [x] AWS CDK remediation snippets
 - [x] GitHub Action for automated PR comments
-- [ ] GitHub App (org-wide install, Checks API annotations)
+- [ ] GitHub App (org-wide install, Checks API annotations): experimental `serve-app` since 0.1.0; supported status planned for v0.2
 - [x] Web dashboard
 - [x] Signed scan-summary webhooks
 
