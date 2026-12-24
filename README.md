@@ -452,11 +452,14 @@ fedramp-auto pr-comment head/scan_result.json --base base/scan_result.json \
     workflow artifacts can read them. Set `upload-artifact: "false"` to skip
     the upload.
   - The self-hosted GitHub App (`serve-app`, experimental) runs on your machine.
-    It fetches the pull request diff and head commit from GitHub, scans the
-    checkout locally and deletes it. Only the check run goes back to GitHub: a
-    summary (KSI coverage and the IDs of KSIs with gaps) and notice annotations
-    with file paths, line ranges, resource names, control IDs and rationales. No
-    source code or snippets are uploaded. Annotations are visible to anyone who
+    For each pull request it makes authenticated read requests to GitHub with
+    an installation token: it reads the pull request diff through the API and
+    fetches the head commit with git. It scans that checkout locally and
+    deletes it afterwards. The only thing it publishes back to GitHub is a
+    check run: its metadata (name, head commit, neutral conclusion, a link to
+    the pull request), a summary (KSI coverage and the IDs of KSIs with gaps)
+    and notice annotations with file paths, line ranges, resource names,
+    control IDs and rationales. No source code or snippets are uploaded. Annotations are visible to anyone who
     can see the pull request. See [docs/github-app.md](docs/github-app.md#4-what-is-sent-where).
 
 ---
