@@ -169,15 +169,17 @@ cdk synth
 poetry run fedramp-auto scan . --format cdk
 ```
 
-Any `*.json` with a `Resources` map of `AWS::*` types is parsed, so hand-written
-CloudFormation JSON works too. YAML templates are not parsed yet: the scan
-counts them, warns that coverage is partial and records the count as
-`skipped_yaml_templates` in `scan_result.json`. CDK's own `manifest.json`, `tree.json`,
+Any `*.json`, `*.yaml` or `*.yml` file with a `Resources` map of `AWS::*` types is
+parsed, so hand-written CloudFormation works too, in JSON or YAML. YAML short-form
+intrinsics (`!Ref`, `!Sub`, `!GetAtt`, ...) are read as their long form, and YAML
+resources get source lines like JSON ones. A YAML template that can't be parsed is
+reported as a parse warning, and the scan warns that coverage is partial and records
+the count as `skipped_yaml_templates` in `scan_result.json`. CDK's own `manifest.json`, `tree.json`,
 `*.assets.json` and bundled asset files are skipped, as are `AWS::CDK::Metadata`
 resources. Resources are named by their CDK construct path
 (`AuditStack/AuditBucket`) rather than the hashed logical ID, and
 `{"Ref": "Param"}` is resolved from the parameter's `Default` (never for
-`NoEcho` parameters). CloudFormation YAML is not supported yet.
+`NoEcho` parameters).
 
 Each resource in `scan_result.json` records where it was found: `source_file`
 and `source_line` (the line of a Terraform block, an ARM resource, or a
